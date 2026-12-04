@@ -48,3 +48,13 @@ jobs:
         run: |
           rustup run stable cargo build --locked --manifest-path web/Cargo.toml --bin sessiond
           timeout 22s web/target/debug/sessiond --check-twistednet
+  twistednet-registration:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[check-irc-registration]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Register briefly on TwistedNET without joining or chatting
+        run: |
+          rustup run stable cargo build --locked --manifest-path web/Cargo.toml --bin sessiond
+          timeout 24s web/target/debug/sessiond --check-twistednet-registration

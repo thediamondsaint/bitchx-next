@@ -38,3 +38,5 @@ See [private hosting staging](deploy/cloudflare/README.md). The Vercel UI demo s
 The fullscreen startup screen uses the case-0 BitchX logo from `source/art.c`, converted into inert colored ASCII. The original authorship and redistribution terms are reproduced in `public/legacy-art-license.txt`. To regenerate from the repository root: `python3 web/deploy/ansi_logo.py source/art.c web/public/index.html`. The phone layout uses a compact crop of the same logo. `/art` restores the startup art; `/server` prints the default TwistedNET TLS endpoint and current mode.
 
 For a TLS-only network preflight, run `web/target/debug/sessiond --check-twistednet` after building. That opens the configured TLS connection and verifies trust and hostname without sending an IRC nickname, joining a room, or sending any chat.
+
+`--check-twistednet-registration` additionally performs one bounded IRC registration using a temporary test nick and waits for welcome numeric 001. It sends no chat and joins no channels. Do not schedule or repeatedly loop this live probe.

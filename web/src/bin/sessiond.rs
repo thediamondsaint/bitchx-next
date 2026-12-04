@@ -125,6 +125,82 @@ mod daemon {
         Some((prefix, command, args.trim_start_matches(' ')))
     }
 
+    // This opt-in smoke check validates STARTUP through 001 without joining
+    // or sending chat. The ordinary daemon uses the same verified TLS and wire helpers.
+    fn check_registration() -> io::Result<()> {
+        let mut client = Mode::TwistedNet.connect()?;
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            % 10_000_000;
+        let nick = format!("BXNext{nonce:07}");
+        wire(&mut *client, &format!("NICK {nick}"))?;
+        wire(
+            &mut *client,
+            "USER bxprobe 0 * :BitchX Next registration test",
+        )?;
+        let deadline = Instant::now() + Duration::from_secs(12);
+        let mut pending = Vec::new();
+        let mut chunk = [0; 2048];
+        while Instant::now() < deadline {
+            match client.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => pending.extend_from_slice(&chunk[..n]),
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        io::ErrorKind::TimedOut
+                            | io::ErrorKind::WouldBlock
+                            | io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    continue
+                }
+                Err(e) => return Err(e),
+            }
+            while let Some(end) = pending.iter().position(|b| *b == b'\n') {
+                if end >= MAX_WIRE_LINE {
+                    return Err(io::Error::other("oversized IRC response"));
+                }
+                let bytes: Vec<_> = pending.drain(..=end).collect();
+                let decoded = String::from_utf8_lossy(&bytes);
+                let Some((_, command, args)) = parse_line(decoded.trim_end_matches(['\r', '\n']))
+                else {
+                    continue;
+                };
+                match command {
+                    "PING" if !args.is_empty() => wire(&mut *client, &format!("PONG {args}"))?,
+                    "001"
+                        if args
+                            .split_whitespace()
+                            .next()
+                            .is_some_and(|n| n.eq_ignore_ascii_case(&nick)) =>
+                    {
+                        let _ = wire(
+                            &mut *client,
+                            "QUIT :BitchX Next registration check complete",
+                        );
+                        println!("Verified TwistedNET TLS and IRC registration (001). No channels joined; no chat sent.");
+                        return Ok(());
+                    }
+                    "433" | "465" | "ERROR" => {
+                        return Err(io::Error::other(format!(
+                            "IRC registration rejected ({command})"
+                        )))
+                    }
+                    _ => {}
+                }
+            }
+            if pending.len() >= MAX_WIRE_LINE {
+                return Err(io::Error::other("unterminated IRC response"));
+            }
+        }
+        Err(io::Error::other(
+            "TwistedNET did not acknowledge IRC registration before timeout",
+        ))
+    }
+
     fn canonical_room(room: &str) -> Option<&'static str> {
         ROOMS.iter().copied().find(|r| r.eq_ignore_ascii_case(room))
     }
@@ -349,6 +425,9 @@ mod daemon {
 
     pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let args: Vec<_> = std::env::args().skip(1).collect();
+        if args.as_slice() == ["--check-twistednet-registration"] {
+            return check_registration().map_err(Into::into);
+        }
         if args.as_slice() == ["--check-twistednet"] {
             let _connection = Mode::TwistedNet.connect()?;
             println!("Verified TLS to {IRC_HOST}:{IRC_PORT}. No IRC identity or channel messages were sent.");
