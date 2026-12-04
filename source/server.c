@@ -152,9 +152,11 @@ void	BX_close_server (int cs_index, char *message)
 #ifdef HAVE_SSL
 			if (get_server_ssl(cs_index))
 			{
-				SSL_write(server_list[cs_index].ssl_fd, buffer, strlen(buffer));
-				say("Closing SSL connection");
-				SSL_shutdown(server_list[cs_index].ssl_fd);
+				if (server_list[cs_index].ssl_fd && SSL_is_init_finished(server_list[cs_index].ssl_fd))
+				{
+					SSL_write(server_list[cs_index].ssl_fd, buffer, strlen(buffer));
+					SSL_shutdown(server_list[cs_index].ssl_fd);
+				}
 			}
 			else
 #endif
@@ -165,6 +167,13 @@ void	BX_close_server (int cs_index, char *message)
 	if (server_list[cs_index].read > -1)
 		new_close(server_list[cs_index].read);
 	server_list[cs_index].write = server_list[cs_index].read = -1;
+#ifdef HAVE_SSL
+	SSL_free(server_list[cs_index].ssl_fd);
+	SSL_CTX_free(server_list[cs_index].ctx);
+	server_list[cs_index].ssl_fd = NULL;
+	server_list[cs_index].ctx = NULL;
+	server_list[cs_index].ssl_error = 0;
+#endif
 	if (identd != -1)
 		set_socketflags(identd, 0);
 #if defined(WINNT) || defined(__EMX__) || defined(CYGWIN) || defined(WANT_IDENTD)
@@ -1354,28 +1363,42 @@ int finalize_server_connect(int refnum, int c_server, int my_from_server)
 	}
 
 #ifdef HAVE_SSL
-	if(get_server_ssl(refnum))
+	if (get_server_ssl(refnum))
 	{
-		int err = 0;
+		Server *srv = &server_list[refnum];
+		int result;
 
-		if(!server_list[refnum].ctx)
+		if (!srv->ctx)
 		{
-			server_list[refnum].ctx = SSL_CTX_new (SSLv23_client_method());
-			CHK_NULL(server_list[refnum].ctx);
-			server_list[refnum].ssl_fd = SSL_new (server_list[refnum].ctx);
-			CHK_NULL(server_list[refnum].ssl_fd);
-			SSL_set_fd (server_list[refnum].ssl_fd, server_list[refnum].read);
+			const char *host = srv->name;
+			unsigned char address[16];
+			srv->ctx = SSL_CTX_new(TLS_client_method());
+			if (!srv->ctx || !SSL_CTX_set_default_verify_paths(srv->ctx))
+				goto tls_failure;
+			SSL_CTX_set_verify(srv->ctx, SSL_VERIFY_PEER, NULL);
+			srv->ssl_fd = SSL_new(srv->ctx);
+			if (!srv->ssl_fd || !SSL_set_fd(srv->ssl_fd, srv->read))
+				goto tls_failure;
+			if (inet_pton(AF_INET, host, address) == 1 ||
+			    inet_pton(AF_INET6, host, address) == 1)
+			{
+				if (!X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(srv->ssl_fd), host))
+					goto tls_failure;
+			}
+			else if (!SSL_set1_host(srv->ssl_fd, host) ||
+			         !SSL_set_tlsext_host_name(srv->ssl_fd, host))
+				goto tls_failure;
 		}
-		err = SSL_connect (server_list[refnum].ssl_fd);
-		if(err == -1)
+		ERR_clear_error();
+		result = SSL_connect(srv->ssl_fd);
+		if (result != 1)
 		{
-			server_list[refnum].ssl_error = SSL_get_error((SSL *)server_list[refnum].ssl_fd, err);
-			if(server_list[refnum].ssl_error == SSL_ERROR_WANT_READ || server_list[refnum].ssl_error == SSL_ERROR_WANT_WRITE)
+			srv->ssl_error = SSL_get_error(srv->ssl_fd, result);
+			if (srv->ssl_error == SSL_ERROR_WANT_READ || srv->ssl_error == SSL_ERROR_WANT_WRITE)
 				return 0;
+			goto tls_failure;
 		}
-		SSL_show_errors();
-		CHK_SSL(err);
-		say("SSL server connected");
+		say("TLS peer verified: %s", srv->name);
 	}
 #endif
 
@@ -1415,6 +1438,13 @@ int finalize_server_connect(int refnum, int c_server, int my_from_server)
 		xterm_settitle();
 	}
 	return 0;
+#ifdef HAVE_SSL
+tls_failure:
+	say("TLS connection to %s failed", server_list[refnum].name);
+	SSL_show_errors();
+	close_server(refnum, empty_string);
+	return -1;
+#endif
 }
 
 int 	BX_connect_to_server_by_refnum (int refnum, int c_server)
@@ -1568,9 +1598,6 @@ void	try_connect (int server, int old_server)
 		else if (server < 0)
 			server = 0;
 
-#ifdef HAVE_SSL
-		server_list[server].ctx = NULL;
-#endif
 		if(server_list[server].server_change_refnum > -1)
 			set_display_target_by_winref(server_list[server].server_change_refnum);
 

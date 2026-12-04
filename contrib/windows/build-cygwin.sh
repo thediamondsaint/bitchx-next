@@ -2,10 +2,11 @@
 # Run in the project root on 64-bit Cygwin.
 set -euo pipefail
 export PATH=/usr/bin
-CFLAGS="-O2 -std=gnu17" ./autogen.sh --with-default-server=127.0.0.1
+CFLAGS="-O2 -std=gnu17" ./autogen.sh --with-ssl --with-default-server=127.0.0.1
 make -j2 BitchX
 make check
 python3 tests/irc-smoke.py source/BitchX.exe
+python3 tests/tls-smoke.py source/BitchX.exe
 
 dest=dist/windows-x64
 mkdir -p "$dest/bin" "$dest/lib/bx" "$dest/share/terminfo"
@@ -22,6 +23,7 @@ test -f "$dest/bin/cygwin1.dll"
 cp -RL /usr/share/terminfo/. "$dest/share/terminfo/"
 cp -R script "$dest/lib/bx/"
 cp BitchX.{help,ircnames,quit,reasons} "$dest/lib/bx/"
+cp /etc/pki/tls/certs/ca-bundle.crt "$dest/ca-bundle.crt"
 cp COPYRIGHT "$dest/"
 cp contrib/windows/BitchX.cmd "$dest/"
 printf '%s\n' "Revision: ${GITHUB_SHA:-local}" > "$dest/build.txt"

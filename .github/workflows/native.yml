@@ -23,6 +23,7 @@ jobs:
           esac
           make -j2
           make check
+          if [ "$PROFILE" != ipv6-debug ]; then python3 tests/tls-smoke.py source/BitchX; fi
           if [ "$PROFILE" = plugins ]; then
             python3 tests/irc-smoke.py source/BitchX dll/acro/acro.so
           else

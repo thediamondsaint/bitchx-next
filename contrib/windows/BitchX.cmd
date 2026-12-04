@@ -2,6 +2,7 @@
 setlocal
 pushd "%~dp0"
 set "TERM=xterm"
+set "SSL_CERT_FILE=./ca-bundle.crt"
 set "TERMINFO=./share/terminfo"
 set "IRCLIB=./lib/bx"
 set "IRCPATH=./lib/bx/script"
