@@ -1,5 +1,5 @@
-const key = "bx-client-shell-2";
-const shell = ["/","/app.mjs","/irc.mjs","/style.css","/manifest.webmanifest","/icon.svg","/icon-192.png","/icon-512.png","/icon-maskable.png","/apple-touch-icon.png","/legacy-art-license.txt"];
+const key = "bx-client-shell-3";
+const shell = ["/","/app.mjs","/irc.mjs","/sasl.mjs","/style.css","/manifest.webmanifest","/icon.svg","/icon-192.png","/icon-512.png","/icon-maskable.png","/apple-touch-icon.png","/legacy-art-license.txt"];
 self.addEventListener("install", e => e.waitUntil(caches.open(key).then(c => c.addAll(shell)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => /^bx-(client|demo)-shell-/.test(k) && k !== key).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {

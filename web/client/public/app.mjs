@@ -1,3 +1,4 @@
+import {plainFrames,saslAgent} from "./sasl.mjs";
 import {validNick,validChannel,fold,clean,parse,outbound} from "./irc.mjs";
 const rooms = [...document.querySelectorAll("[data-room]")];
 const nav = document.querySelector("nav");
@@ -112,6 +113,8 @@ const nickInput = document.querySelector("#nick");
 const connectButton = document.querySelector("#connect");
 const sessionButton = document.querySelector("#session");
 const installButton = document.querySelector("#install");
+const accountField=document.querySelector("#irc-account"), passwordField=document.querySelector("#irc-password");
+let credentials=null, auth=null;
 const chosen = getLocal("bx-client-nick");
 nickInput.value = validNick(chosen) ? chosen : "BX" + String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,"0");
 let ws, active=false, retry, deadline, suspend, delay=1000, currentNick="", id=0, installPrompt;
@@ -160,9 +163,12 @@ function connection(value) {
   state.textContent=value;
   state.dataset.live=String(ready);
   connectButton.textContent=sessionButton.textContent=active?"[disconnect]":"[connect]";
-  nickInput.disabled=active;
+  nickInput.disabled=accountField.disabled=passwordField.disabled=active;
   joinControl.disabled=!ready;
   if(!ready)toggleJoin(false);
+}
+function authFailed(reason) {
+  terminalError=reason;active=false;credentials=null;auth=null;notify(reason);ws?.close();
 }
 function toggleJoin(open) {
   joinForm.hidden=!open;
@@ -193,12 +199,14 @@ const memberStores=channel=>channel.snapshot?[channel.members,channel.snapshot]:
 function onIRC(line) {
   const m=parse(line); if(!m)return;
   const [a,b,c]=m.params;
+  if(auth?.on(m))return;
+  if(m.command==="001" && auth && !auth.acceptsWelcome()) {authFailed("The server did not confirm IRC account sign-in.");return;}
   const own=fold(m.nick)===fold(currentNick);
   const key=a?fold(a):"", channel=joined.get(key);
   switch(m.command) {
     case "PING": if(a)transmit("PONG :"+a); return;
     case "001":
-      currentNick=a||currentNick;ready=true;delay=1000;reconnectAttempts=0;
+      currentNick=nickInput.value=a||currentNick;ready=true;delay=1000;reconnectAttempts=0;
       setLocal("bx-client-nick",currentNick);
       clearTimeout(deadline);connection("ONLINE · "+currentNick);
       note.textContent="*** Live IRC. Use [+ join] or /join #channel.";
@@ -208,6 +216,7 @@ function onIRC(line) {
     case "432": case "433": case "436": case "465":
       if(!ready) {
         terminalError="IRC "+m.command+": "+clean(m.params.at(-1)||"Try another nickname.");
+        credentials=null;auth=null;
         active=false;notify(terminalError);ws?.close();
       } else notify("IRC "+m.command+": "+clean(m.params.at(-1)||"Nickname rejected."));
       return;
@@ -302,6 +311,7 @@ function openSession() {
   if(!validNick(currentNick)) {active=false; connection("OFFLINE");notify("Choose a valid IRC nickname first.");return;}
   terminalError="";
   connection("CONNECTING…");
+  auth=null;
   const next=new WebSocket(new URL("/api/ws",location.href).href.replace(/^http/,"ws"));
   ws=next;
   deadline=setTimeout(()=>{ if(ws===next && !ready) next.close(); },18000);
@@ -310,23 +320,28 @@ function openSession() {
     try {
       const value=JSON.parse(e.data);
       if(value.ready===true) {
-        transmit("NICK "+currentNick); transmit("USER bitchx 0 * :BitchX Next");
+        if(credentials){
+          auth=saslAgent(credentials.account,credentials.password,transmit,authFailed);
+          auth.start();
+        }
+        if(active){transmit("NICK "+currentNick);transmit("USER bitchx 0 * :BitchX Next");}
       } else onIRC(value.line);
     } catch {}
   };
   next.onclose=e=>{
     if(ws!==next)return;
-    ws=undefined; ready=false; resetChannels(); clearTimeout(deadline);
+    ws=undefined; ready=false; auth=null; resetChannels(); clearTimeout(deadline);
     connection(active && !document.hidden?"RECONNECTING…":"OFFLINE");
     if(terminalError){artEnabled=true;selectRoom(statusRoom);note.textContent="*** "+terminalError;}
     else note.textContent="*** "+(e.reason||"Disconnected. If this persists, reload the app and check your sign-in.");
     if(active && !document.hidden && navigator.onLine && ++reconnectAttempts<=6) {
       retry=setTimeout(openSession,delay); delay=Math.min(delay*2,30000);
-    } else if(active && reconnectAttempts>6) {active=false;connection("OFFLINE");notify("Reconnect paused. Tap Connect to try again.");}
+    } else if(active && reconnectAttempts>6) {active=false;credentials=null;connection("OFFLINE");notify("Reconnect paused. Tap Connect to try again.");}
   };
 }
 function disconnect(manual=true) {
-  if(manual)active=false;
+  if(manual){active=false;credentials=null;}
+  auth=null;
   clearTimeout(retry); clearTimeout(deadline); clearTimeout(suspend);
   if(ready)transmit("QUIT :BitchX Next closed");
   const old=ws; ws=undefined; old?.close();
@@ -336,11 +351,18 @@ function disconnect(manual=true) {
 function start(nick) {
   if(nick && active)disconnect();
   if(nick)nickInput.value=nick;
+  if(!active) {
+    const account=accountField.value.trim(),password=passwordField.value;
+    if(account || password){
+      if(!plainFrames(account,password)){notify("Enter both a valid IRC account and password, or leave both blank.");return;}
+      credentials={account,password};passwordField.value="";
+    } else credentials=null;
+  }
   delay=1000; reconnectAttempts=0; active=true;openSession();
 }
 function toggle() { if(active)disconnect();else start(); }
 connectButton.addEventListener("click",toggle); sessionButton.addEventListener("click",toggle);
-nickInput.addEventListener("keydown", e=>{if(e.key==="Enter"){e.preventDefault();start();}});
+for(const field of [nickInput,accountField,passwordField])field.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();start();}});
 function install() {
   if(navigator.standalone || matchMedia("(display-mode: standalone)").matches) return notify("Already installed and running as an app.");
   if(installPrompt){void installPrompt.prompt();installPrompt=null;return;}
@@ -369,7 +391,7 @@ function localCommand(text) {
     case "/help": showHelp(); break;
     case "/connect": start(arg);break;
     case "/disconnect": disconnect();break;
-    case "/reconnect": disconnect();start();break;
+    case "/reconnect": if(active){disconnect(false);openSession();}else start();break;
     case "/server": notify("TwistedNET · irc.twistednet.org:6697 (TLS) · "+state.textContent);break;
     case "/nick":
       if(!validNick(arg)){notify("Usage: /nick newname");return false;}
@@ -443,7 +465,7 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden){clearTimeout(retry);if(active)suspend=setTimeout(()=>disconnect(false),1500);}
   else if(active)openSession();
 });
-window.addEventListener("pagehide",()=>disconnect(false));
+window.addEventListener("pagehide",()=>disconnect(true));
 window.addEventListener("pageshow",()=>{if(active)openSession();});
 window.addEventListener("offline",()=>{if(active)disconnect(false);});
 window.addEventListener("online",()=>{if(active)openSession();});

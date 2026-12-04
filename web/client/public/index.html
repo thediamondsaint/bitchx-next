@@ -47,7 +47,12 @@
 <p><span class="sys-prefix">***</span> Type <kbd>/help</kbd> to list commands.</p>
 <p class="network-line"><span class="sys-prefix">***</span> Default network: <strong>TwistedNET</strong> <span class="soft">irc.twistednet.org:6697</span> <span class="ansi-12">[TLS]</span></p>
 <p id="note"><span class="sys-prefix">***</span> Pick a nick and connect. No session runs when you close the app.</p>
-<div class="setup"><label for="nick">Nick:</label><input id="nick" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="connect" type="button">[connect]</button><button id="install" type="button">[install]</button></div></header>
+<div class="setup"><label for="nick">Nick:</label><input id="nick" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="connect" type="button">[connect]</button><button id="install" type="button">[install]</button></div>
+<details id="irc-login"><summary>IRC account sign-in (optional)</summary><div class="auth-fields">
+<label for="irc-account">Account</label><input id="irc-account" maxlength="64" autocapitalize="off" spellcheck="false" autocomplete="off">
+<label for="irc-password">Password</label><input id="irc-password" type="password" maxlength="256" autocomplete="off">
+<p>Uses SASL over TLS. The app does not save your password.</p>
+</div></details></header>
 <ol id="messages" aria-label="Chat transcript"></ol>
 <ol id="output" aria-label="Terminal output" aria-live="polite"></ol>
 </section>

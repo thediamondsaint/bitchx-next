@@ -20,6 +20,8 @@ export function outbound(line) {
   if (!cmd || cmd.nick || !/^[A-Z]+(?: |$)/.test(line)) return false;
   const [a,b,c,d]=cmd.params;
   switch(cmd.command) {
+    case "CAP": return ["CAP LS 302","CAP REQ :sasl","CAP END"].includes(line);
+    case "AUTHENTICATE": return /^AUTHENTICATE (?:PLAIN|[+*]|[A-Za-z0-9+/=]{1,400})$/.test(line);
     case "NICK": return cmd.params.length===1 && validNick(a);
     case "USER": return a==="bitchx" && b==="0" && c==="*" && d==="BitchX Next" && cmd.params.length===4;
     case "PONG": return cmd.params.length===1 && !!a;

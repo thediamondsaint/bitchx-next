@@ -9,12 +9,20 @@ sent=[]
 def send(peer,line): peer.send(json.dumps({"line":line}))
 def websocket(peer):
     connections.append(peer)
-    nick=["test"]
+    nick=["test"]; registered_with_cap=[False]
     peer.send('{"ready":true}')
     def on_message(message):
         sent.append(message)
         if message.startswith("NICK "): nick[0]=message.split()[1]
-        elif message.startswith("USER "): send(peer,f":irc 001 {nick[0]} :Welcome")
+        elif message=="CAP LS 302": registered_with_cap[0]=True;send(peer,":irc CAP * LS :sasl=PLAIN")
+        elif message=="CAP REQ :sasl": send(peer,":irc CAP * ACK :sasl")
+        elif message=="AUTHENTICATE PLAIN": send(peer,"AUTHENTICATE +")
+        elif message.startswith("AUTHENTICATE "):
+            import base64
+            fields=base64.b64decode(message.split()[1]).split(b"\0")
+            send(peer,f":irc {'903' if fields[-1]==b'good-fixture' else '904'} {nick[0]} :Fixture auth result")
+        elif message.startswith("USER ") and not registered_with_cap[0]: send(peer,f":irc 001 {nick[0]} :Welcome")
+        elif message=="CAP END": send(peer,f":irc 001 {nick[0]} :Welcome")
         elif message=="JOIN #invite": send(peer,f":irc 473 {nick[0]} #invite :Invite only")
         elif message.startswith("PART "): send(peer,f":{nick[0]}!user@host PART {message.split()[1]} :Bye")
     peer.on_message(on_message)
@@ -117,6 +125,18 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.get_by_role("heading",name="BitchX Next",exact=True)).to_be_visible()
     assert page.locator("#nick").input_value()=="BXTester"
+    context.set_offline(False)
+    page.locator("#irc-login summary").click()
+    page.locator("#irc-account").fill("TestAccount")
+    page.locator("#irc-password").fill("wrong-fixture")
+    page.locator("#irc-password").press("Enter")
+    expect(page.get_by_text("IRC account sign-in failed.",exact=False).first).to_be_visible()
+    expect(tab("#twisted")).to_have_count(0)
+    page.locator("#irc-password").fill("good-fixture")
+    page.locator("#irc-password").press("Enter")
+    expect(state).to_have_text("ONLINE · BXTester")
+    assert page.locator("#irc-password").input_value()==""
+    assert page.evaluate("JSON.stringify(localStorage)").find("good-fixture")==-1
     assert not errors,errors
     assert not any(x.startswith("PRIVMSG status ") for x in sent)
     assert "JOIN #offline" not in sent
