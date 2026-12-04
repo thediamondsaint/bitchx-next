@@ -11,8 +11,8 @@ test("IRC parsing and validated commands",()=>{
   assert.equal(validNick("Saint[dot]"),true);
   assert.equal(fold("N[dot]"),"n{dot}");
   assert.equal(clean("\x0304hi\u202e"),"hi");
-  for(const command of ["NICK Saint[dot]","USER bitchx 0 * :BitchX Next","PRIVMSG #twisted :hello there","JOIN #dev","PART #dev","PONG :server","NAMES #dev","QUIT :BitchX Next closed"]) assert.equal(outbound(command),true,command);
-  for(const command of ["PRIVMSG #dev :x\r\nQUIT","PRIVMSG #dev :"+"🧪".repeat(128),"OPER root password","CONNECT 127.0.0.1","JOIN #a,#b","JOIN #x key",":Spoof PRIVMSG #dev :x","@tag=x PRIVMSG #dev :x","PRIVMSG #dev :x\0"])assert.equal(outbound(command),false,command);
+  for(const command of ["NICK Saint[dot]","USER bitchx 0 * :BitchX Next","PRIVMSG #twisted :hello there","JOIN #dev","PART #dev","PONG :server","NAMES #dev","JOIN #x key","LIST","WHOIS Alice","AWAY","AWAY :out now","NOTICE Alice :hello","TOPIC #dev :new topic","MODE #dev +m","INVITE Alice #dev","KICK #dev Alice :reason","QUIT :BitchX Next closed"]) assert.equal(outbound(command),true,command);
+  for(const command of ["PRIVMSG #dev :x\r\nQUIT","PRIVMSG #dev :"+"🧪".repeat(128),"OPER root password","CONNECT 127.0.0.1","JOIN #a,#b","JOIN #x :two words","INVITE Alice #x #y","WHEREIS root","MODE #x +m extra extra extra extra extra extra extra",":Spoof PRIVMSG #dev :x","@tag=x PRIVMSG #dev :x","PRIVMSG #dev :x\0"])assert.equal(outbound(command),false,command);
 });
 test("bridge separates IRC lines, forwards commands and drops on close",async ()=>{
  const wss=new WebSocketServer({host:"127.0.0.1",port:0});

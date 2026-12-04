@@ -41,7 +41,7 @@
 <span class="ansi-8"> </span><span class="ansi-6">$$$$$</span><span class="ansi-2">$ </span><span class="ansi-16">,$</span><span class="ansi-6">$$$</span><span class="ansi-2">$$ </span><span class="ansi-16">$</span><span class="ansi-6">$$$$</span><span class="ansi-2">$$ </span><span class="ansi-16">$</span><span class="ansi-6">$$$$</span><span class="ansi-2">$ </span><span class="ansi-16">$</span><span class="ansi-6">$$</span><span class="ansi-2">$$ </span><span class="ansi-16">$</span><span class="ansi-6">$$$$</span><span class="ansi-2">$ </span><span class="ansi-16">$</span><span class="ansi-6">$$$</span><span class="ansi-2">$$ </span><span class="ansi-16">$</span><span class="ansi-6">$$$</span><span class="ansi-2">$$ </span><span class="ansi-16">$</span><span class="ansi-6">$$$</span><span class="ansi-2">$$</span>
 <span class="ansi-8"> </span><span class="ansi-6">$$$$$$ss$$$</span><span class="ansi-2">$S' </span><span class="ansi-16">$</span><span class="ansi-6">$$$</span><span class="ansi-2">$$$ </span><span class="ansi-16">`S</span><span class="ansi-6">$$$$s$$</span><span class="ansi-2">$S' </span><span class="ansi-16">`S</span><span class="ansi-6">$$$$s$$$</span><span class="ansi-2">$S' </span><span class="ansi-16">$</span><span class="ansi-6">$$</span><span class="ansi-2">$$$ </span><span class="ansi-16">$</span><span class="ansi-6">$$</span><span class="ansi-2">$$$</span></pre>
 <!-- END LEGACY ANSI -->
-<p class="ansi-credit">Original BitchX startup art: Panasync <span aria-hidden="true">/</span> terminal edition <a href="/legacy-art-license.txt" target="_blank" rel="noopener">[license]</a></p>
+<p class="ansi-credit">Original BitchX startup art: Panasync <span aria-hidden="true">/</span> terminal edition <a href="/legacy-art-license.txt">[license]</a></p>
 <div class="color-register" aria-label="ANSI palette" role="img"><span aria-hidden="true" class="ansi-11">##</span><span aria-hidden="true" class="ansi-13">##</span><span aria-hidden="true" class="ansi-12">##</span><span aria-hidden="true" class="ansi-16">##</span><span aria-hidden="true" class="ansi-14">##</span><span aria-hidden="true" class="ansi-15">##</span><span aria-hidden="true" class="ansi-17">##</span></div>
 <p><span class="sys-prefix">***</span> BitchX Next Web <span class="soft">[IRC client]</span></p>
 <p><span class="sys-prefix">***</span> Type <kbd>/help</kbd> to list commands.</p>
@@ -52,8 +52,18 @@
 <ol id="output" aria-label="Terminal output" aria-live="polite"></ol>
 </section>
 <div class="chrome">
-  <div class="statusbar"><span id="window">[1:#twisted]</span><span id="mode">TWISTEDNET</span><span id="state" role="status">OFFLINE</span><button type="button" id="bottom" aria-label="Jump to the latest line">[↓]</button></div>
-  <nav aria-label="Channel windows"><button type="button" data-room="#twisted" aria-pressed="true">[1:#twisted]</button><button type="button" data-room="#dev" aria-pressed="false">[2:#dev]</button><button type="button" id="session">[connect]</button></nav>
+  <div class="statusbar"><span id="window">[status]</span><span id="mode">TWISTEDNET</span><span id="state" role="status">OFFLINE</span><button type="button" id="bottom" aria-label="Jump to the latest line">[↓]</button></div>
+  <div id="channel-info" hidden><span id="topic"></span><button type="button" id="members" aria-expanded="false">[users]</button></div>
+  <section id="roster" hidden aria-label="Channel users"><ul id="roster-list"></ul></section>
+  <div class="tabrail">
+    <nav aria-label="Joined channels"><button type="button" data-room="status" aria-pressed="true">[status]</button></nav>
+    <button type="button" id="join-control" aria-expanded="false">[+ join]</button>
+    <button type="button" id="session">[connect]</button>
+  </div>
+  <form id="join-form" autocomplete="off" hidden>
+    <label for="join-name">Channel:</label><input id="join-name" placeholder="#channel" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button type="submit">[join]</button><button type="button" id="join-dev">[#dev]</button>
+  </form>
   <form id="composer" autocomplete="off">
     <label id="prompt" for="message"><span class="sr-only">Command or message</span><span id="sigil" aria-hidden="true">BX&gt;</span></label>
     <input id="message" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a message or /help">
