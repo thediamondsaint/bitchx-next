@@ -29,7 +29,11 @@ def websocket(peer):
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get("BX_CHROMIUM") or None,args=["--no-sandbox"])
-    context=browser.new_context(base_url="http://127.0.0.1:4177",**pw.devices["iPhone 13"])
+    device=dict(pw.devices["iPhone 13"])
+    if os.environ.get("BX_NARROW_PHONE"):
+        device["viewport"]={"width":320,"height":568}
+        device["screen"]=device["viewport"]
+    context=browser.new_context(base_url="http://127.0.0.1:4177",**device)
     page=context.new_page()
     page.set_default_timeout(8000)
     errors=[]
@@ -44,6 +48,8 @@ with sync_playwright() as pw:
     assert page.request.get("/manifest.webmanifest").json()["display"]=="standalone"
     page.evaluate("navigator.serviceWorker.ready.then(() => true)")
     message=page.locator("#message")
+    expect(message).to_have_attribute("enterkeyhint","send")
+    expect(page.get_by_role("button",name="Send message")).to_be_visible()
     def command(text): message.fill(text);message.press("Enter")
     def tab(channel): return page.locator('[data-room="'+channel+'"]')
     command("/join #offline")
@@ -77,6 +83,47 @@ with sync_playwright() as pw:
     expect(page.locator("#roster-list")).to_contain_text("@Friend")
     send(peer,":Guest!u@host NICK :NewGuest")
     expect(page.locator("#roster-list")).to_contain_text("+NewGuest")
+    sentence="The quick brown fox jumps over the lazy dog. " * 6
+    url="https://example.invalid/"+"x"*235
+    unicode="A long Unicode message: "+"é漢🙂🎉"*55
+    for sample in [sentence.strip(),url,unicode]:
+        send(peer,":Friend!u@host PRIVMSG #twisted :"+sample)
+        row=page.locator("#messages li").last
+        expect(row).to_contain_text(sample)
+        metrics=row.evaluate("""row => {
+            const r=document.createRange();
+            r.selectNodeContents(row.lastChild);
+            return {lines:new Set([...r.getClientRects()].map(b=>b.top)).size,fits:row.scrollWidth<=row.clientWidth,viewport:document.documentElement.scrollWidth<=innerWidth};
+        }""")
+        assert metrics["lines"]>=2 and metrics["fits"] and metrics["viewport"],metrics
+    word_check=page.locator("#messages li").filter(has_text=sentence.strip()).last.evaluate("""row=>{
+        const t=row.lastChild,s=t.textContent;
+        return [...s.matchAll(/\\S+/g)].every(m=>{
+            const r=document.createRange();r.setStart(t,m.index);r.setEnd(t,m.index+m[0].length);
+            return new Set([...r.getClientRects()].map(b=>b.top)).size===1;
+        });
+    }""")
+    assert word_check,"Ordinary words should not break across lines."
+    row_height=message.bounding_box()["height"]
+    message.fill(sentence.strip())
+    assert message.bounding_box()["height"]>row_height+15,"Long drafts should expand the composer."
+    message.fill(url)
+    assert message.evaluate("e=>e.scrollWidth<=e.clientWidth"),"The draft should not scroll sideways."
+    assert page.locator("#send").bounding_box()["y"]+page.locator("#send").bounding_box()["height"]<=page.viewport_size["height"]
+    message.fill("first line\nsecond line")
+    assert message.input_value()=="first line second line"
+    message.fill("x"*400)
+    assert message.bounding_box()["height"]<=120,"The composer shouldn't consume the chat view."
+    def phone_send():
+        return message.evaluate('''e=>e.dispatchEvent(new InputEvent("beforeinput",{inputType:"insertLineBreak",cancelable:true,bubbles:true}))''')
+    message.fill("keyboard send fixture")
+    assert not phone_send(), "Send keyboard action must prevent a newline."
+    expect(message).to_have_value("")
+    expect(page.get_by_text("keyboard send fixture",exact=False)).to_be_visible()
+    message.fill("button send fixture")
+    page.get_by_role("button",name="Send message").click()
+    expect(message).to_have_value("")
+    expect(page.get_by_text("button send fixture",exact=False)).to_be_visible()
     command("fixture only")
     expect(page.get_by_text("fixture only",exact=False)).to_be_visible()
     command("/me waves")
@@ -140,7 +187,9 @@ with sync_playwright() as pw:
     assert not errors,errors
     assert not any(x.startswith("PRIVMSG status ") for x in sent)
     assert "JOIN #offline" not in sent
-    assert "PRIVMSG #twisted :fixture only" in sent
+    assert sent.count("PRIVMSG #twisted :keyboard send fixture")==1
+    assert sent.count("PRIVMSG #twisted :button send fixture")==1
+    assert sent.count("PRIVMSG #twisted :fixture only")==1
     assert "PRIVMSG Friend :thanks" in sent
-    print("iPhone-sized app, own JOIN gating, rejected joins, DM without tabs, topic, roster, unread, part, kick and offline relaunch passed.")
+    print("Phone-width IRC flow, word wrap, draft growth, JOIN gating, SASL and offline relaunch passed.")
     browser.close()

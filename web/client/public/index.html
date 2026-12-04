@@ -71,7 +71,7 @@
   </form>
   <form id="composer" autocomplete="off">
     <label id="prompt" for="message"><span class="sr-only">Command or message</span><span id="sigil" aria-hidden="true">BX&gt;</span></label>
-    <input id="message" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a message or /help">
-    <button id="send" type="submit">[enter]</button>
+    <textarea id="message" rows="1" wrap="soft" inputmode="text" enterkeyhint="send" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a message or /help"></textarea>
+    <button id="send" type="submit" aria-label="Send message">[send]</button>
   </form>
 </div></main></body></html>

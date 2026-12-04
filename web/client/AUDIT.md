@@ -14,3 +14,7 @@
 
 ## Not yet a desktop parity client
 One active network (TwistedNET); no multi-network profiles, DCC, file transfers, IRCv3 history, arbitrary raw commands, or background presence. Scrollback is temporary. The foreground hosting connection has a finite invocation lifetime and will reconnect while the app is in use.
+
+## Phone wrapping and Send key
+
+Regression checks at 320px and 390px cover complete words, long unbroken URLs, Unicode chat, capped draft expansion, no sideways overflow, and both keyboard and on-screen Send. The keyboard hint requests Send on supported mobile keyboards. Tests emulate the browser, not a physical iPhone keyboard.

@@ -65,6 +65,7 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           curl --fail --silent --retry 10 --retry-connrefused http://127.0.0.1:4177/ >/dev/null
           python browser_smoke.py
+          BX_NARROW_PHONE=1 python browser_smoke.py
   twistednet-preflight:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[check-twistednet]')
     runs-on: ubuntu-latest
