@@ -192,6 +192,10 @@ installeverything: install
 
 everything: all
 
+.PHONY: check
+check: $(_VERSION_)
+	$(SHELL) $(srcdir)/tests/cli-smoke.sh ./source/$(_VERSION_)$(EXEEXT)
+
 $(_VERSION_): .config.h
 	cd source \
 	  && $(MAKE) all

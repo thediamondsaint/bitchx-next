@@ -181,7 +181,7 @@ void q_timer(int fd) {
 	querying = 0;
 }
 
-void query_q_server(char *server, int port, int game) {
+void query_q_server(char *server, unsigned short port, int game) {
 	char buffer[16];
 
 	struct sockaddr_in qsock;
