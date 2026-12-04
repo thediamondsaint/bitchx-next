@@ -157,7 +157,8 @@ MFLAGS = \
 
 ALL_PLUGINS = abot acro aim amp arcfour autocycle blowfish cavlink cdrom encrypt europa fserv hint identd nap nicklist pkga possum qbx qmail wavplay xmms
 
-#PLUGINS = abot acro aim arcfour autocycle blowfish cavlink encrypt europa fserv hint identd nap pkga possum qbx qmail wavplay
+# arcfour is an unfinished DCC prototype (see arcfour/README).
+#PLUGINS = abot acro aim autocycle blowfish cavlink encrypt europa fserv hint identd nap pkga possum qbx qmail wavplay
 PLUGINS = @PLUGINS@
 
 .c.o:
