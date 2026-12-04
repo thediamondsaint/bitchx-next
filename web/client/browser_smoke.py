@@ -50,7 +50,7 @@ with sync_playwright() as pw:
     expect(page.locator("#state")).to_have_text("OFFLINE")
     context.set_offline(True)
     page.reload()
-    page.get_by_role("heading",name="BitchX Next // TERMINAL").wait_for()
+    page.get_by_role("heading",name="BitchX Next",exact=True).wait_for()
     assert page.locator("#nick").input_value()=="BXTester"
     print("iPhone viewport, real browser app shell, offline launch, and fixture-based IRC round trip passed.")
     browser.close()
