@@ -20,7 +20,7 @@ const win = document.querySelector("#window");
 const list = document.querySelector("#messages");
 const imageToggle=document.querySelector("#image-toggle");
 const imagePreference="bx-inline-images";
-let autoImages=getLocal(imagePreference)==="on";
+let autoImages=getLocal(imagePreference)!=="off";
 const rowViews=new Map();
 const output = document.querySelector("#output");
 const state = document.querySelector("#state");
@@ -68,7 +68,7 @@ function setAutoImages(enabled) {
   setLocal(imagePreference,enabled?"on":"off");
   renderImageToggle();
   draw();
-  notify(enabled ? "Auto-render images on. Image hosts may see your IP address." : "Auto-render images off. Use [view image] to load one.");
+  notify(enabled ? "Auto-render channel images on. Private-message images stay tap-to-view. Image hosts may see your IP address." : "Auto-render images off. Use [view image] to load one.");
 }
 function renderImageToggle() {
   imageToggle.textContent=autoImages?"[img on]":"[img off]";
@@ -164,7 +164,7 @@ function draw(force = false, preserveTop = false) {
   message.placeholder=channel ? "Message "+channel.label : "Type /help or /join";
   const rows = entries.filter(e=>e.room===room && e.id>(hiddenThrough.get(room)||0) &&
     (!filter || (e.nick+" "+e.text).toLowerCase().includes(filter))).map(messageView);
-  const autoRows=new Set(autoImages?rows.filter(v=>v.media.length).slice(-12):[]);
+  const autoRows=new Set(autoImages && channel && !document.hidden ? rows.filter(v=>v.media.length).slice(-12) : []);
   const current=new Set(rows.map(v=>v.li));
   for(const node of [...list.children])if(!current.has(node))node.remove();
   for(const row of rowViews.values()){
@@ -569,7 +569,7 @@ form.addEventListener("submit",e=>{
 document.addEventListener("visibilitychange",()=>{
   clearTimeout(suspend);
   if(document.hidden){clearTimeout(retry);if(active)suspend=setTimeout(()=>disconnect(false),1500);}
-  else if(active)openSession();
+  else {draw();if(active)openSession();}
 });
 window.addEventListener("pagehide",()=>disconnect(true));
 window.addEventListener("pageshow",()=>{if(active)openSession();});

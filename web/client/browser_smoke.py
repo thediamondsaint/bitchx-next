@@ -108,11 +108,28 @@ with sync_playwright() as pw:
         }""")
         assert metrics["lines"]>=2 and metrics["fits"] and metrics["viewport"],metrics
     off=page.get_by_role("button",name="Auto-render images")
+    expect(off).to_have_attribute("aria-pressed","true")
+    assert page.evaluate('localStorage.getItem("bx-inline-images")') is None
+    send(peer,":Friend!u@host PRIVMSG #twisted :https://img.example.invalid/default.png")
+    default_image=page.locator('#messages img[src$="/default.png"]')
+    expect(default_image).to_be_visible()
+    default_image.evaluate("e=>e.decode()")
+    assert external==[("https://img.example.invalid/default.png",None)]
+    send(peer,":Friend!u@host PRIVMSG BXTester :https://img.example.invalid/private.png")
+    page.locator('[data-room="status"]').click()
+    expect(page.get_by_role("button",name="[view image]",exact=True)).to_be_visible()
+    assert page.locator('#messages img[src$="/private.png"]').count()==0
+    assert all(not u.endswith("/private.png") for u,_ in external)
+    page.locator('[data-room="#twisted"]').click()
+    off.click()
     expect(off).to_have_attribute("aria-pressed","false")
+    expect(default_image).to_have_count(0)
+    external.clear()
     send(peer,":Friend!u@host PRIVMSG #twisted :Photo: (https://img.example.invalid/manual.png).")
-    expect(page.get_by_role("button",name="[view image]",exact=True)).to_have_count(1)
+    manual_line=page.locator("#messages li").filter(has_text="manual.png")
+    expect(manual_line.get_by_role("button",name="[view image]",exact=True)).to_have_count(1)
     assert page.locator("#messages img").count()==0 and not external
-    page.get_by_role("button",name="[view image]",exact=True).click()
+    manual_line.get_by_role("button",name="[view image]",exact=True).click()
     image=page.locator('#messages img[src$="/manual.png"]')
     expect(image).to_be_visible()
     image.evaluate("e=>e.decode()")
@@ -209,6 +226,7 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.get_by_role("heading",name="BitchX Next",exact=True)).to_be_visible()
     assert page.locator("#nick").input_value()=="BXTester"
+    expect(page.get_by_role("button",name="Auto-render images")).to_have_attribute("aria-pressed","false")
     context.set_offline(False)
     page.locator("#irc-login summary").click()
     page.locator("#irc-account").fill("TestAccount")

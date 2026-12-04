@@ -1,4 +1,4 @@
-const key = "bx-client-shell-5";
+const key = "bx-client-shell-6";
 const shell = ["/","/app.mjs","/irc.mjs","/images.mjs","/sasl.mjs","/style.css","/manifest.webmanifest","/icon.svg","/icon-192.png","/icon-512.png","/icon-maskable.png","/apple-touch-icon.png","/legacy-art-license.txt"];
 self.addEventListener("install", e => e.waitUntil(caches.open(key).then(c => c.addAll(shell)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => /^bx-(client|demo)-shell-/.test(k) && k !== key).map(k => caches.delete(k)))).then(() => self.clients.claim())));

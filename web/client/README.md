@@ -16,4 +16,4 @@ Registered users can expand **IRC account sign-in** before connecting and enter 
 
 ### Inline image links
 
-Direct HTTPS PNG, JPEG, GIF, WebP, and AVIF links show a **[view image]** control. Toggle **[img off]** in the title bar or use `/images on` to load recent previews in the active view automatically; the preference is local and off by default. Hosts can see your IP address, but the app sends no referrer and does not proxy or host images. This does not upload pasted files or preview generic webpages.
+Direct HTTPS PNG, JPEG, GIF, WebP, and AVIF links show a **[view image]** control. Recent images in the visible, joined channel load automatically by default. Tap **[img on]** in the title bar or use `/images off` to stop automatic previews; a saved Off choice takes precedence. Private messages stay tap-to-view. Hosts can see your IP address, but the app sends no referrer and does not proxy or host images. This does not upload pasted files or preview generic webpages.

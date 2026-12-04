@@ -18,3 +18,7 @@ One active network (TwistedNET); no multi-network profiles, DCC, file transfers,
 ## Phone wrapping and Send key
 
 Regression checks at 320px and 390px cover complete words, long unbroken URLs, Unicode chat, capped draft expansion, no sideways overflow, and both keyboard and on-screen Send. The keyboard hint requests Send on supported mobile keyboards. Tests emulate the browser, not a physical iPhone keyboard.
+
+## Default-on image privacy checks
+
+A fresh app session previews images only in the foreground view of a joined channel. A saved Off preference is not overridden. Inbox/Status images, including private messages, stay click-to-view. Preview candidates must be direct HTTPS raster-looking URLs on named hosts; explicit local/IP hosts, URL credentials, nonstandard ports and non-image paths do not get a preview. At most twelve recent image-bearing lines in the active channel can be loaded automatically. Requests go from the browser to the external host with no referrer; the host can still see the viewer's IP. No backend fetch or upload is added. Phone-size regression tests use intercepted fixture images, not real IRC or external image hosts.
