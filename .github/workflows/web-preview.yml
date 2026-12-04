@@ -25,3 +25,5 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           curl --fail --silent --retry 10 --retry-connrefused http://127.0.0.1:8765/ >/dev/null
           python3 web/smoke.py
+      - name: Verify independent IRC session service
+        run: python3 web/session_smoke.py

@@ -26,7 +26,7 @@ request("/api/history", payload=post, headers={"Origin":"https://different.examp
 safe = {"Origin":root,"Content-Type":"application/json"}
 request("/api/history", payload={"room":"#outside","text":"no"}, headers=safe, status=400)
 request("/api/history", payload=post, headers=safe, status=201)
-after = json.loads(request("/api/history")[0])
+after = json.loads(request("/api/history")[0])["entries"]
 assert after[-1] == {"room":"#dev","nick":"you","text":"smoke test"}
-assert len(after) <= min(len(json.loads(before)) + 1, 128)
+assert len(after) <= min(len(json.loads(before)["entries"]) + 1, 128)
 print("Preview route, manifest/assets, same-origin writes and scrollback passed.")

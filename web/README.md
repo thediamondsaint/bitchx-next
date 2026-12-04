@@ -1,7 +1,28 @@
 # BitchX Next Web
 
-A loopback-only Rust/Axum and PWA prototype, inspired by [CryptIRC's architecture](https://github.com/gh0st68/CryptIRC). No CryptIRC code is included and the classic C client is unchanged.
+A loopback-only Rust/Axum and PWA preview, inspired by [CryptIRC's architecture](https://github.com/gh0st68/CryptIRC). The classic C client is unchanged and no CryptIRC source is included.
 
-Run `cargo run --manifest-path web/Cargo.toml` from the repo root, then open http://127.0.0.1:8765. Use the exact URL: the server rejects other Host values and requires a matching Origin for writes. This is a single-user local demo. **Do not publish it or put it behind a reverse proxy.** Channel names are fixtures. Nothing dials an IRC server. Local scrollback is shared across views, capped at 128 lines and cleared when the process stops. The service worker caches the shell only, not chat history.
+## Run the preview
 
-The intended production architecture is an installable HTTPS web UI (and optional signed desktop shell) in front of an authenticated web service, with a separate Rust IRC daemon that owns TLS connections independently. The next milestone is a local IRC fixture covering registration, channel routing, reconnect and separate frontend/daemon lifecycles. Only then add authenticated HTTPS and test TwistedNET explicitly. No portable account sync, durable history, end-to-end encryption, or legacy script compatibility is implemented here. Use established, reviewed libraries and make transport encryption, encryption at rest, and end-to-end encryption distinct features.
+From the repo root: `cargo run --locked --manifest-path web/Cargo.toml --bin bitchx-web-preview`. Then open http://127.0.0.1:8765. Use the exact URL: the server rejects other Host values and requires a matching Origin for writes. The default is a demo without IRC traffic.
+
+The optional Unix session daemon owns one IRC connection independently of the web service. That connection can continue when the browser or even the web process is closed. When you reopen the web UI, it fetches the daemon's latest scrollback. The daemon holds up to 128 messages in memory (including both rooms); quitting the daemon clears them. The service worker caches the app shell only, not chat.
+
+## Test without contacting any live IRC network
+
+From the repo root, build with `cargo build --locked --manifest-path web/Cargo.toml`, then run `python3 web/session_smoke.py`. This starts both services and a local IRC fixture that checks registration, both room joins, send, keepalive, web restart continuity, and IRC reconnection. Unit tests: `cargo test --locked --manifest-path web/Cargo.toml`.
+
+## Optional single-user TwistedNET mode
+
+The daemon only supports TwistedNET over verified TLS or an explicit plaintext fixture on 127.0.0.1. It joins #twisted and #dev. It does not accept arbitrary endpoints, raw commands, DMs, or credentials through the browser. Choose your own unoccupied nickname. This starts a real IRC connection and joins those channels:
+
+```sh
+BX_HOME="$(mktemp -d)"
+export BX_SESSION_SOCKET="$BX_HOME/session.sock"
+web/target/debug/sessiond "$BX_SESSION_SOCKET" --twistednet YourNick &
+web/target/debug/bitchx-web-preview
+```
+
+Run both processes under your own Unix account. Start in a fresh private directory (mode 0700); the socket is mode 0600. Keep the daemon running to preserve the session, and stop it separately when finished. A send indicates a socket write, not delivery to another person. Live TwistedNET and mobile installation are not covered by the fixture.
+
+**Do not publish this preview or put it behind a reverse proxy.** Loopback-only HTTP is not account authentication. Before an internet beta, add an authenticated HTTPS gateway, account/device separation, opt-in durable history, abuse controls, and mobile installation tests. DMs, encrypted logs, notification settings, and signed Windows packaging are separate milestones. TLS to an IRC server does not make an IRC channel or DM end-to-end encrypted.

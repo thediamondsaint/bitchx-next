@@ -5,9 +5,9 @@
 <link rel="stylesheet" href="/style.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">
 <script src="/app.js" defer></script>
 </head><body><main>
-<header><div><small>IRC / WEB EDITION</small><h1>BitchX Next</h1></div><span class="badge">LOCAL DEMO</span></header>
+<header><div><small>IRC / WEB EDITION</small><h1>BitchX Next</h1></div><span class="badge" id="mode">LOCAL PREVIEW</span></header>
 <nav aria-label="Channels"><button type="button" data-room="#twisted" aria-pressed="true">#twisted</button><button type="button" data-room="#dev" aria-pressed="false">#dev</button></nav>
 <section aria-labelledby="room"><h2 id="room">#twisted</h2><p id="state" role="status">Loading local session…</p><ol id="messages" aria-label="Conversation"></ol></section>
 <form id="composer"><label for="message">Message</label><div class="compose"><input id="message" maxlength="400" required autocomplete="off" placeholder="Type a demo message"><button>Send</button></div></form>
-<footer>Fictional channels and messages. This preview does not connect to IRC.</footer>
+<footer id="note">Wait for the connection mode before sending.</footer>
 </main></body></html>
