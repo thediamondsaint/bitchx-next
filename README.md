@@ -10,7 +10,7 @@ Original BitchX ANSI artwork in a foreground IRC client. Connects to TwistedNET 
 | --- | --- |
 | [![Desktop chat with a sample image and member list](assets/desktop-channel.png)](assets/desktop-channel.png) | [![Phone chat with a wrapping draft and inline sample image](assets/phone-channel.png)](assets/phone-channel.png) |
 
-Screenshots were captured from the running client with sample messages and a local image fixture. No real conversations are shown. Original startup art: Panasync.
+Screenshots were captured from the running client with sample messages and a local image fixture. No real conversations are shown. Original startup art: Panasync. [Artwork license](assets/legacy-art-license.txt).
 
 ## Try these commands
 
