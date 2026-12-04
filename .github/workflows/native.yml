@@ -1,0 +1,30 @@
+name: Native client
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        profile: [default, ipv6-debug, plugins]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc-14 autoconf automake libncurses-dev libssl-dev
+      - name: Configure and build
+        env:
+          CC: gcc-14
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          case "$PROFILE" in
+            default) ./autogen.sh ;;
+            ipv6-debug) CFLAGS="-O0 -g" ./autogen.sh --without-ssl --enable-ipv6 ;;
+            plugins) ./autogen.sh --with-plugins ;;
+          esac
+          make -j2
+          make check
+          if [ "$PROFILE" = plugins ]; then
+            python3 tests/irc-smoke.py source/BitchX dll/acro/acro.so
+          else
+            python3 tests/irc-smoke.py source/BitchX
+          fi
