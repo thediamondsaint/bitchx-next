@@ -48,7 +48,7 @@ function wireDraft(text){
 }
 function inspectDraft(){
   const text=message.value.trim(), line=wireDraft(text);
-  const size=line?utf8Size(line):0, tooLong=size>IRC_SEND_BYTES;
+  const size=line && text?utf8Size(line):0, tooLong=size>IRC_SEND_BYTES;
   const label=size?size+"/"+IRC_SEND_BYTES+" B":"";
   if(meter.textContent!==label)meter.textContent=label;
   meter.hidden=!size;
