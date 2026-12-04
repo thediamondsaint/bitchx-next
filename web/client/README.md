@@ -13,3 +13,7 @@ Install Node 24, then `npm ci` and `npm test`. Run `NODE_ENV=test npm run dev` f
 Status is the only permanent view. Channel tabs open only on your own server-confirmed JOIN and close on PART, KICK, or disconnect. The Join control and /join support channel discovery by name; /list and /whois show results in Status. Private messages also stay in Status. Read [AUDIT.md](AUDIT.md) for the coverage and remaining limits.
 
 Registered users can expand **IRC account sign-in** before connecting and enter their existing IRC account credentials. The connection uses IRCv3 SASL PLAIN inside TLS; passwords are not saved. [IRCv3 SASL specification](https://ircv3.net/specs/extensions/sasl-3.1). Browser UI references for the audit: [The Lounge](https://github.com/thelounge/thelounge) and [Kiwi IRC](https://github.com/kiwiirc/kiwiirc). No code was copied from those clients.
+
+### Inline image links
+
+Direct HTTPS PNG, JPEG, GIF, WebP, and AVIF links show a **[view image]** control. Toggle **[img off]** in the title bar or use `/images on` to load recent previews in the active view automatically; the preference is local and off by default. Hosts can see your IP address, but the app sends no referrer and does not proxy or host images. This does not upload pasted files or preview generic webpages.

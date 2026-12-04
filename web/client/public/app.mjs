@@ -1,3 +1,4 @@
+import {imageLinks} from "./images.mjs";
 import {plainFrames,saslAgent} from "./sasl.mjs";
 import {validNick,validChannel,fold,clean,parse,outbound} from "./irc.mjs";
 const rooms = [...document.querySelectorAll("[data-room]")];
@@ -17,6 +18,10 @@ let showMembers = false;
 const screen = document.querySelector("#screen");
 const win = document.querySelector("#window");
 const list = document.querySelector("#messages");
+const imageToggle=document.querySelector("#image-toggle");
+const imagePreference="bx-inline-images";
+let autoImages=getLocal(imagePreference)==="on";
+const rowViews=new Map();
 const output = document.querySelector("#output");
 const state = document.querySelector("#state");
 const form = document.querySelector("#composer");
@@ -26,7 +31,7 @@ const note = document.querySelector("#note");
 const sigil = document.querySelector("#sigil");
 const boot = document.querySelector("#boot");
 const themes = ["classic", "powershell", "amber"];
-const commands = ["/help", "/join", "/theme", "/time", "/find", "/clear", "/art", "/server", "/reconnect", "/connect", "/disconnect", "/nick", "/part", "/names", "/msg", "/install", "/whois", "/list", "/me", "/topic", "/mode", "/away", "/notice", "/invite", "/kick"];
+const commands = ["/help", "/join", "/theme", "/time", "/find", "/clear", "/art", "/server", "/reconnect", "/connect", "/disconnect", "/nick", "/part", "/names", "/msg", "/install", "/whois", "/list", "/me", "/topic", "/mode", "/away", "/notice", "/invite", "/kick", "/images"];
 const roomNames = rooms.map(button => button.dataset.room);
 let room = roomNames[0], entries = [], ready = false;
 let filter = "", history = [], position = 0;
@@ -58,6 +63,81 @@ function timeText(entry) {
   if (!Number.isFinite(date.valueOf())) return "";
   return "[" + date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",hour12:false}) + "]";
 }
+function setAutoImages(enabled) {
+  autoImages=enabled;
+  setLocal(imagePreference,enabled?"on":"off");
+  renderImageToggle();
+  draw();
+  notify(enabled ? "Auto-render images on. Image hosts may see your IP address." : "Auto-render images off. Use [view image] to load one.");
+}
+function renderImageToggle() {
+  imageToggle.textContent=autoImages?"[img on]":"[img off]";
+  imageToggle.setAttribute("aria-pressed",String(autoImages));
+}
+imageToggle.addEventListener("click",()=>setAutoImages(!autoImages));
+function renderPreview(view,auto) {
+  const open=view.choice===true || (auto && view.choice!==false && !view.failed);
+  if(!open && view.img){
+    view.img.removeAttribute("src");
+    view.img.remove();
+    view.img=null;
+    view.preview.hidden=true;
+  }
+  view.button.setAttribute("aria-expanded",String(open && !view.failed));
+  view.button.textContent=view.failed?"[retry image]":open?"[hide image]":"[view image]";
+  if(!open || view.img || view.failed)return;
+  const img=document.createElement("img");
+  view.img=img;
+  img.referrerPolicy="no-referrer";img.decoding="async";img.loading=view.choice===true?"eager":"lazy";
+  img.alt="Linked image from "+view.link.host;
+  img.addEventListener("error",()=>{
+    if(view.img!==img)return;
+    img.remove();view.img=null;view.preview.hidden=true;view.failed=true;view.choice=null;
+    view.button.textContent="[retry image]";
+    view.button.setAttribute("aria-expanded","false");
+    view.status.textContent="Could not load the linked image.";
+  });
+  img.addEventListener("load",()=>{
+    if(view.img!==img)return;
+    view.status.textContent="";
+    if(atBottom() || view.follow) {
+      // Follow a preview opened from the current tail without jumping older scrollback.
+      if(view.container.isConnected && screen.scrollHeight-screen.clientHeight-screen.scrollTop < 300)jump();
+    }
+  });
+  view.follow=atBottom();
+  view.preview.hidden=false;
+  view.preview.append(img);
+  img.src=view.link.url;
+}
+function previewControl(link) {
+  const container=document.createElement("div");container.className="image-preview";
+  const button=document.createElement("button");button.type="button";button.setAttribute("aria-expanded","false");
+  button.textContent="[view image]";button.title="Image hosted by "+link.host+"; the host may see your IP address.";
+  const host=document.createElement("span");host.className="image-host";host.textContent=link.host;
+  const status=document.createElement("span");status.className="image-status";status.setAttribute("role","status");
+  const preview=document.createElement("div");preview.className="image-frame";preview.hidden=true;
+  const view={container,button,link,choice:null,img:null,failed:false,status,preview};
+  button.addEventListener("click",()=>{
+    view.choice=!view.img || view.failed;view.failed=false;status.textContent="";
+    renderPreview(view,false);
+  });
+  container.append(button,host,status,preview);
+  return view;
+}
+function messageView(entry) {
+  if(rowViews.has(entry.id))return rowViews.get(entry.id);
+  const li=document.createElement("li"), stamp=document.createElement("span"), name=document.createElement("span");
+  stamp.className="time";stamp.textContent=timeText(entry);
+  name.className=entry.nick?"nickname":"terminal-output";
+  const n=nickOf(entry.nick);
+  name.textContent=entry.style==="action"?"* "+n+" ":entry.nick?"<"+n+"> ":"*** ";
+  if(entry.nick)name.classList.add("nick-"+([...n.toLowerCase()].reduce((sum,c)=>sum+c.codePointAt(0),0)%6));
+  li.append(stamp,name,document.createTextNode(entry.text));
+  const media=entry.nick?imageLinks(entry.text).map(previewControl):[];
+  for(const view of media)li.append(view.container);
+  const view={li,stamp,media};rowViews.set(entry.id,view);return view;
+}
 function draw(force = false, preserveTop = false) {
   const stick = !preserveTop && (force || atBottom());
   const channel = joined.get(room);
@@ -82,23 +162,23 @@ function draw(force = false, preserveTop = false) {
     const li=document.createElement("li");li.textContent=n;return li;
   }));
   message.placeholder=channel ? "Message "+channel.label : "Type /help or /join";
-  const rows = entries.filter(e => e.room === room).filter(e => e.id > (hiddenThrough.get(room)||0)).filter(e => {
-    return !filter || (e.nick + " " + e.text).toLowerCase().includes(filter);
-  }).map(entry => {
-    const li = document.createElement("li");
-    const name = document.createElement("span"); name.className = entry.nick ? "nickname" : "terminal-output";
-    const nameText=nickOf(entry.nick);
-    name.textContent=entry.style==="action"?"* "+nameText+" ": entry.nick ? "<" + nameText + "> " : "*** ";
-    if(entry.nick)name.classList.add("nick-"+([...nameText.toLowerCase()].reduce((sum,c)=>sum+c.codePointAt(0),0)%6));
-    const t = timestamps && timeText(entry);
-    if (t) {
-      const span = document.createElement("span"); span.className = "time";
-      span.textContent = t; li.append(span);
-    }
-    li.append(name, document.createTextNode(entry.text));
-    return li;
-  });
-  list.replaceChildren(...rows);
+  const rows = entries.filter(e=>e.room===room && e.id>(hiddenThrough.get(room)||0) &&
+    (!filter || (e.nick+" "+e.text).toLowerCase().includes(filter))).map(messageView);
+  const autoRows=new Set(autoImages?rows.filter(v=>v.media.length).slice(-12):[]);
+  const current=new Set(rows.map(v=>v.li));
+  for(const node of [...list.children])if(!current.has(node))node.remove();
+  for(const row of rowViews.values()){
+    if(!current.has(row.li))for(const media of row.media)renderPreview(media,false);
+  }
+  let next=list.firstElementChild;
+  for(const view of rows){
+    view.stamp.hidden=!timestamps || !view.stamp.textContent;
+    if(view.li!==next)list.insertBefore(view.li,next);
+    next=view.li.nextElementSibling;
+    for(const media of view.media)renderPreview(media,autoRows.has(view));
+  }
+  const oldest=entries[0]?.id;
+  for(const key of rowViews.keys())if(key<oldest)rowViews.delete(key);
   if (stick) jump();
 }
 let artEnabled=true;
@@ -371,7 +451,7 @@ function install() {
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;});
 installButton.addEventListener("click",install);
 function showHelp() {
-  notify("/connect [nick] · /disconnect · /reconnect · /server\n    /join #channel [key] · /part [#channel] · /names · /list\n    /msg nick text · /me action · /notice target text · /whois nick\n    /nick newname · /topic [text] · /mode [flags] · /away [message]\n    /invite nick · /kick nick [reason] · /find [text] · /clear\n    /art on|off · /theme classic|powershell|amber · /time on|off · /install");
+  notify("/connect [nick] · /disconnect · /reconnect · /server\n    /join #channel [key] · /part [#channel] · /names · /list\n    /msg nick text · /me action · /notice target text · /whois nick\n    /nick newname · /topic [text] · /mode [flags] · /away [message]\n    /invite nick · /kick nick [reason] · /find [text] · /clear\n    /art on|off · /theme classic|powershell|amber · /time on|off · /images on|off · /install");
 }
 function sendChat(target,text, type="PRIVMSG", action=false) {
   if(!ready || (validChannel(target)&&!joined.has(fold(target)))) {notify("Connect and join before sending. Nothing was sent.");return false;}
@@ -426,6 +506,9 @@ function localCommand(text) {
       if(arg==="off"){artEnabled=false;draw();}
       else if(!arg||arg==="on"){artEnabled=true;selectRoom(statusRoom);screen.scrollTop=0;screen.focus({preventScroll:true});}
       else notify("Usage: /art on|off");break;
+    case "/images":
+      if(arg==="on"||arg==="off")setAutoImages(arg==="on");else notify("Auto-render images is "+(autoImages?"on":"off")+". Use /images on|off.");
+      break;
     case "/install": install();break;
     default: notify("Unknown command. Type /help.");return false;
   }
@@ -498,5 +581,5 @@ function fit() {
   if(document.activeElement===message)jump();
 }
 window.visualViewport?.addEventListener("resize",fit);window.addEventListener("resize",fit);fit();
-connection("OFFLINE");draw();
+renderImageToggle();connection("OFFLINE");draw();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});

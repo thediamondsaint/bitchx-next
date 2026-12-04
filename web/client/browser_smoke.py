@@ -2,6 +2,7 @@
 import json
 import os
 import re
+from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 connections=[]
@@ -39,6 +40,16 @@ with sync_playwright() as pw:
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.route_web_socket("**/api/ws",websocket)
+    external=[]
+    def image_fixture(route):
+        external.append((route.request.url,route.request.headers.get("referer")))
+        if route.request.url.endswith("broken.png"):
+            route.fulfill(status=404,body="not found")
+        else:
+            data=Path(__file__).with_name("public").joinpath("icon-512.png").read_bytes()
+            route.fulfill(content_type="image/png",body=data)
+    page.route("https://img.example.invalid/**",image_fixture)
+
     page.goto("/")
     state=page.locator("#state")
     expect(state).to_have_text("OFFLINE")
@@ -96,6 +107,32 @@ with sync_playwright() as pw:
             return {lines:new Set([...r.getClientRects()].map(b=>b.top)).size,fits:row.scrollWidth<=row.clientWidth,viewport:document.documentElement.scrollWidth<=innerWidth};
         }""")
         assert metrics["lines"]>=2 and metrics["fits"] and metrics["viewport"],metrics
+    off=page.get_by_role("button",name="Auto-render images")
+    expect(off).to_have_attribute("aria-pressed","false")
+    send(peer,":Friend!u@host PRIVMSG #twisted :Photo: (https://img.example.invalid/manual.png).")
+    expect(page.get_by_role("button",name="[view image]",exact=True)).to_have_count(1)
+    assert page.locator("#messages img").count()==0 and not external
+    page.get_by_role("button",name="[view image]",exact=True).click()
+    image=page.locator('#messages img[src$="/manual.png"]')
+    expect(image).to_be_visible()
+    image.evaluate("e=>e.decode()")
+    assert external==[("https://img.example.invalid/manual.png",None)]
+    page.get_by_role("button",name="[hide image]",exact=True).click()
+    expect(image).to_have_count(0)
+    off.click()
+    expect(off).to_have_attribute("aria-pressed","true")
+    assert page.evaluate('localStorage.getItem("bx-inline-images")')=="on"
+    send(peer,":Friend!u@host PRIVMSG #twisted :https://img.example.invalid/automatic.webp")
+    auto=page.locator('#messages img[src$="/automatic.webp"]')
+    expect(auto).to_be_visible()
+    auto.evaluate("e=>e.decode()")
+    assert auto.evaluate("e=>e.naturalWidth===512 && e.getBoundingClientRect().width<=e.closest('li').clientWidth && e.getBoundingClientRect().height<=240")
+    send(peer,":Friend!u@host PRIVMSG #twisted :https://img.example.invalid/broken.png")
+    expect(page.get_by_role("button",name="[retry image]",exact=True)).to_be_visible()
+    off.click()
+    expect(off).to_have_attribute("aria-pressed","false")
+    expect(auto).to_have_count(0)
+    assert all(referrer is None for _,referrer in external)
     word_check=page.locator("#messages li").filter(has_text=sentence.strip()).last.evaluate("""row=>{
         const t=row.lastChild,s=t.textContent;
         return [...s.matchAll(/\\S+/g)].every(m=>{
