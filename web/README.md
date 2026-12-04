@@ -32,3 +32,9 @@ Run both processes under your own Unix account. Start in a fresh private directo
 The terminal UI has a classic ANSI-inspired color palette and optional PowerShell blue or amber themes. Type `/help` at the prompt. Use `/join #dev` or click a channel window, `/find` to filter the current view, `/clear` to hide the current viewport (not erase storage), and arrow keys to recall input. Tab completes an unambiguous command. The browser interprets these supported commands locally; it does not forward arbitrary slash commands to IRC.
 
 See [private hosting staging](deploy/cloudflare/README.md). The Vercel UI demo sends no live messages.
+
+## Original startup artwork
+
+The fullscreen startup screen uses the case-0 BitchX logo from `source/art.c`, converted into inert colored ASCII. The original authorship and redistribution terms are reproduced in `public/legacy-art-license.txt`. To regenerate from the repository root: `python3 web/deploy/ansi_logo.py source/art.c web/public/index.html`. The phone layout uses a compact crop of the same logo. `/art` restores the startup art; `/server` prints the default TwistedNET TLS endpoint and current mode.
+
+For a TLS-only network preflight, run `web/target/debug/sessiond --check-twistednet` after building. That opens the configured TLS connection and verifies trust and hostname without sending an IRC nickname, joining a room, or sending any chat.

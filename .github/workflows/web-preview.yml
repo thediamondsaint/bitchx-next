@@ -38,3 +38,13 @@ jobs:
           node --check "${RUNNER_TEMP}/bx-terminal/app.js"
       - name: Build container image
         run: docker build -t bx-preview -f web/Dockerfile web
+  twistednet-preflight:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[check-twistednet]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify only the TLS connection (no IRC registration)
+        run: |
+          rustup run stable cargo build --locked --manifest-path web/Cargo.toml --bin sessiond
+          timeout 22s web/target/debug/sessiond --check-twistednet

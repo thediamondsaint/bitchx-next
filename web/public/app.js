@@ -10,8 +10,9 @@ const message = document.querySelector("#message");
 const mode = document.querySelector("#mode");
 const note = document.querySelector("#note");
 const sigil = document.querySelector("#sigil");
+const boot = document.querySelector("#boot");
 const themes = ["classic", "powershell", "amber"];
-const commands = ["/help", "/join", "/theme", "/time", "/find", "/clear", "/reconnect"];
+const commands = ["/help", "/join", "/theme", "/time", "/find", "/clear", "/art", "/server", "/reconnect"];
 const roomNames = rooms.map(button => button.dataset.room);
 let room = roomNames[0], entries = [], ready = false, writing = false, refreshing = false;
 let filter = "", hiddenThrough = 0, history = [], position = 0;
@@ -41,8 +42,8 @@ function timeText(entry) {
   if (!Number.isFinite(date.valueOf())) return "";
   return "[" + date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",hour12:false}) + "]";
 }
-function draw(force = false) {
-  const stick = force || atBottom();
+function draw(force = false, preserveTop = false) {
+  const stick = !preserveTop && (force || atBottom());
   win.textContent = "[" + (roomNames.indexOf(room) + 1) + ":" + room + "]";
   rooms.forEach(button => button.setAttribute("aria-pressed",String(button.dataset.room === room)));
   const rows = entries.filter(e => e.room === room).filter(e => e.id > hiddenThrough).filter(e => {
@@ -64,9 +65,10 @@ function draw(force = false) {
 }
 function selectRoom(name) { room = name; filter = ""; hiddenThrough = 0; draw(true); }
 function showHelp() {
-  notify("/join #twisted|#dev    switch channel window\n    /theme classic|powershell|amber    change color palette\n    /time on|off    timestamps when the server provides them\n    /find text    filter the current channel; /find alone resets it\n    /clear    hide current scrollback in this view only\n    /reconnect    refresh the web session status\n    ↑↓ recall  ·  Tab completes a command  ·  Alt+1/2 switches windows");
+  notify("/join #twisted|#dev    switch channel window\n    /theme classic|powershell|amber    change color palette\n    /time on|off    timestamps when the server provides them\n    /find text    filter the current channel; /find alone resets it\n    /clear    hide current scrollback in this view only\n    /art on|off    show or hide the ANSI startup screen\n    /server    show the default network and session mode\n    /reconnect    refresh the web session status\n    ↑↓ recall  ·  Tab completes a command  ·  Alt+1/2 switches windows");
 }
 let seq = 0;
+let hydrated = false;
 async function refresh(force = false) {
   if (refreshing && !force) return;
   refreshing = true;
@@ -83,7 +85,8 @@ async function refresh(force = false) {
     note.textContent = next.mode === "TWISTEDNET" ? "*** Live IRC: messages are visible to others in the channel."
       : "*** Local testing only. No live IRC traffic.";
     ready = next.mode === "LOCAL DEMO" || next.status.startsWith("Connected");
-    if (changed || force) draw();
+    if (changed || force) draw(false, !hydrated);
+    hydrated = true;
   } catch {
     if (token !== seq) return;
     ready = false;
@@ -108,6 +111,14 @@ function localCommand(text) {
       else notify("Usage: /time on|off"); break;
     case "/find": filter = arg.toLowerCase(); draw(); notify(arg ? "Filter: " + arg : "Filter cleared."); break;
     case "/clear": hiddenThrough = Math.max(0, ...entries.filter(e => e.room === room).map(e => e.id)); output.replaceChildren(); draw(); break;
+    case "/art":
+      if (arg === "off") boot.hidden = true;
+      else if (!arg || arg === "on") { boot.hidden = false; screen.scrollTop = 0; screen.focus({preventScroll:true}); }
+      else notify("Usage: /art on|off");
+      break;
+    case "/server":
+      notify("TwistedNET / irc.twistednet.org:6697 / TLS. Session: " + mode.textContent + " / " + state.textContent);
+      break;
     case "/reconnect": void refresh(true); break;
     default: notify("Unknown command. Type /help."); break;
   }

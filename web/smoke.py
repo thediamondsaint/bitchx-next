@@ -16,7 +16,7 @@ def request(path, *, payload=None, headers=None, status=200):
 
 html, security = request("/")
 assert b"BitchX Next" in html and "frame-ancestors 'none'" in security["Content-Security-Policy"]
-for asset in ("/style.css", "/app.js", "/manifest.webmanifest", "/icon.svg", "/sw.js"):
+for asset in ("/style.css", "/app.js", "/manifest.webmanifest", "/icon.svg", "/sw.js", "/legacy-art-license.txt"):
     request(asset)
 request("/", headers={"Host":"different.example"}, status=403)
 before, headers = request("/api/history")

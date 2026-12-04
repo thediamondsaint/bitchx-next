@@ -7,7 +7,7 @@ import sys
 web = Path(__file__).resolve().parents[1]
 target = Path(sys.argv[1])
 target.mkdir(parents=True, exist_ok=True)
-for asset in ("index.html", "style.css", "app.js", "sw.js", "manifest.webmanifest", "icon.svg"):
+for asset in ("index.html", "style.css", "app.js", "sw.js", "manifest.webmanifest", "icon.svg", "legacy-art-license.txt"):
     shutil.copyfile(web/"public"/asset, target/asset)
 app = target/"app.js"
 fixture = r"""

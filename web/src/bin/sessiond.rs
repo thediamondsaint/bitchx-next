@@ -349,6 +349,12 @@ mod daemon {
 
     pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let args: Vec<_> = std::env::args().skip(1).collect();
+        if args.as_slice() == ["--check-twistednet"] {
+            let _connection = Mode::TwistedNet.connect()?;
+            println!("Verified TLS to {IRC_HOST}:{IRC_PORT}. No IRC identity or channel messages were sent.");
+            return Ok(());
+        }
+
         let (socket, mode, nick) = match args.as_slice() {
             [socket, flag, port, nick] if flag == "--fixture" => (socket, Mode::Fixture(port.parse()?), nick),
             [socket, flag, nick] if flag == "--twistednet" => (socket, Mode::TwistedNet, nick),

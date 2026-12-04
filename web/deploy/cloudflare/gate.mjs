@@ -1,5 +1,5 @@
 const READ = new Set(["/", "/api/history", "/app.js", "/style.css",
-  "/manifest.webmanifest", "/icon.svg", "/sw.js"]);
+  "/manifest.webmanifest", "/icon.svg", "/sw.js", "/legacy-art-license.txt"]);
 function reply(error, status) {
   return new Response(error, {status, headers:{"Cache-Control":"no-store"}});
 }

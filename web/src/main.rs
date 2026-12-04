@@ -227,6 +227,15 @@ async fn main() {
                 )
             }),
         )
+        .route(
+            "/legacy-art-license.txt",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+                    include_str!("../public/legacy-art-license.txt"),
+                )
+            }),
+        )
         .route("/api/history", get(history).post(compose))
         .layer(DefaultBodyLimit::max(4096))
         .layer(axum::middleware::from_fn_with_state(boundary, host_guard))
