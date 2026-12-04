@@ -1,0 +1,24 @@
+name: Windows x64 client
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  cygwin:
+    runs-on: windows-2022
+    steps:
+      - run: git config --global core.autocrlf input
+      - uses: actions/checkout@v4
+      - uses: cygwin/cygwin-install-action@v7
+        with:
+          packages: gcc-core make autoconf automake libncurses-devel libssl-devel python3
+      - run: bash contrib/windows/build-cygwin.sh
+      - name: Verify packaged launcher from Command Prompt
+        shell: cmd
+        run: |
+          set "PATH=%SystemRoot%\System32;%SystemRoot%"
+          call dist\windows-x64\BitchX.cmd -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitchX-windows-x64
+          path: dist/windows-x64
+          if-no-files-found: error
