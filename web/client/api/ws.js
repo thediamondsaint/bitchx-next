@@ -1,7 +1,7 @@
 import http from "node:http";
 import tls from "node:tls";
 import { WebSocketServer } from "ws";
-import { outbound } from "../public/irc.mjs";
+import { outbound, IRC_RECEIVE_BYTES } from "../public/irc.mjs";
 
 const server = http.createServer((req,res) => res.writeHead(426, {"Content-Type":"text/plain"}).end("BitchX Next requires a WebSocket connection."));
 const wss = new WebSocketServer({ noServer: true, maxPayload: 512, perMessageDeflate:false });
@@ -16,9 +16,33 @@ server.on("upgrade", (req,socket,head) => {
   }
   wss.handleUpgrade(req,socket,head, ws => wss.emit("connection",ws));
 });
+// Bound bytes before decoding. One fixed buffer prevents unbounded partial lines.
+export function lineBuffer(onLine, max=IRC_RECEIVE_BYTES) {
+  const buffer=Buffer.alloc(max+1);
+  let used=0;
+  return function receive(raw) {
+    const chunk=Buffer.isBuffer(raw)?raw:Buffer.from(raw);
+    for(let offset=0;offset<chunk.length;){
+      const at=chunk.indexOf(10,offset), end=at<0?chunk.length:at;
+      const count=end-offset;
+      if(used+count>buffer.length)return false;
+      chunk.copy(buffer,used,offset,end);
+      used+=count;
+      if(at<0) {
+        if(used===buffer.length && buffer[used-1]!==13)return false;
+        break;
+      }
+      const length=used && buffer[used-1]===13 ? used-1 : used;
+      if(length>max)return false;
+      if(length && onLine(buffer.toString("utf8",0,length))===false)return false;
+      used=0;offset=end+1;
+    }
+    return true;
+  };
+}
 export function bridge(ws, dial = () => tls.connect({ host, port:6697, servername:host, minVersion:"TLSv1.2", rejectUnauthorized:true })) {
   const irc = dial();
-  let closing = false, connected = false, buf = "", bucket = 12, last = Date.now(), pong = true;
+  let closing = false, connected = false, bucket = 12, last = Date.now(), pong = true;
   const start = setTimeout(() => stop(1013,"TwistedNET timed out"), 12000);
   const heartbeat = setInterval(() => {
     if (!pong) return stop(1001,"Browser disconnected");
@@ -37,16 +61,14 @@ export function bridge(ws, dial = () => tls.connect({ host, port:6697, servernam
     clearTimeout(start); connected=true;
     ws.send(JSON.stringify({ready:true}));
   });
-  irc.setEncoding("utf8");
-  irc.on("data", chunk => {
-    if (closing || !connected) return;
-    buf+=chunk;
-    for(let i=buf.indexOf("\n");i!==-1;i=buf.indexOf("\n")) {
-      const line=buf.slice(0,i).replace(/\r$/,""); buf=buf.slice(i+1);
-      if (line.length>8192 || ws.readyState!==1 || ws.bufferedAmount>131072) return stop(1009,"IRC input exceeded limit");
-      if(line)ws.send(JSON.stringify({line}));
-    }
-    if(buf.length>8192)stop(1009,"IRC line exceeded limit");
+  const receive=lineBuffer(line=>{
+    if(ws.readyState!==1||ws.bufferedAmount>131072)return false;
+    if(/[\r\n\0]/.test(line))return true;
+    ws.send(JSON.stringify({line}));
+    return true;
+  });
+  irc.on("data",chunk=>{
+    if(!closing && connected && !receive(chunk))stop(1009,"IRC input exceeded limit");
   });
   irc.on("end",()=>stop(1012,"TwistedNET ended the session"));
   irc.on("close",()=>stop(1012,"TwistedNET disconnected"));

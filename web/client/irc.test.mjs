@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {EventEmitter, once} from "node:events";
 import {WebSocket,WebSocketServer} from "ws";
 import {parse,outbound,validNick,fold,clean} from "./public/irc.mjs";
-import server,{bridge} from "./api/ws.js";
+import server,{bridge,lineBuffer} from "./api/ws.js";
 test("IRC parsing and validated commands",()=>{
   assert.deepEqual(parse("@id=x :N!u@host PRIVMSG #twisted :hello world"),{nick:"N",command:"PRIVMSG",params:["#twisted","hello world"]});
   assert.deepEqual(parse("PING :server"),{nick:"",command:"PING",params:["server"]});
@@ -39,4 +39,24 @@ test("HTTP upgrade rejects cross-origin handshakes before dialing",async()=>{
   const peer = new WebSocket("ws://127.0.0.1:"+server.address().port+"/api/ws",{origin:"https://example.com"});
   assert.match((await once(peer,"error"))[0].message,/403/);
  }finally{await new Promise(resolve=>server.close(resolve));}
+});
+
+test("IRC receive caps raw bytes and preserves Unicode across chunks",()=>{
+ const seen=[];
+ const receive=lineBuffer(line=>{seen.push(line);},12);
+ const bytes=Buffer.from("x🙂 y\r\n");
+ assert.equal(receive(bytes.subarray(0,3)),true);
+ assert.equal(receive(bytes.subarray(3,7)),true);
+ assert.equal(receive(bytes.subarray(7)),true);
+ assert.equal(receive(Buffer.from("123456789012\r")),true);
+ assert.equal(receive(Buffer.from("\nOK\n")),true);
+ assert.deepEqual(seen,["x🙂 y","123456789012","OK"]);
+ assert.equal(receive(Buffer.from("🙂🙂🙂🙂")),false);
+});
+test("IRC send limit counts UTF-8 and includes the channel prefix",()=>{
+ const prefix="PRIVMSG #twisted :";
+ const exact=prefix+"😀".repeat(123);
+ assert.equal(Buffer.byteLength(exact),510);
+ assert.equal(outbound(exact),true);
+ assert.equal(outbound(exact+"é"),false);
 });

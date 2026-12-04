@@ -56,7 +56,7 @@
 <ol id="messages" aria-label="Chat transcript"></ol>
 <ol id="output" aria-label="Terminal output" aria-live="polite"></ol>
 </section>
-<div class="chrome">
+<div class="chrome"><div class="chrome-tray">
   <div class="statusbar"><span id="window">[status]</span><span id="mode">TWISTEDNET</span><span id="state" role="status">OFFLINE</span><button type="button" id="bottom" aria-label="Jump to the latest line">[↓]</button></div>
   <div id="channel-info" hidden><span id="topic"></span><button type="button" id="members" aria-expanded="false">[users]</button></div>
   <section id="roster" hidden aria-label="Channel users"><ul id="roster-list"></ul></section>
@@ -69,9 +69,10 @@
     <label for="join-name">Channel:</label><input id="join-name" placeholder="#channel" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button type="submit">[join]</button><button type="button" id="join-dev">[#dev]</button>
   </form>
+  </div>
   <form id="composer" autocomplete="off">
     <label id="prompt" for="message"><span class="sr-only">Command or message</span><span id="sigil" aria-hidden="true">BX&gt;</span></label>
-    <textarea id="message" rows="1" wrap="soft" inputmode="text" enterkeyhint="send" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a message or /help"></textarea>
-    <button id="send" type="submit" aria-label="Send message">[send]</button>
+    <textarea id="message" aria-describedby="draft-meter" rows="1" wrap="soft" inputmode="text" enterkeyhint="send" maxlength="2048" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a message or /help"></textarea>
+    <div class="send-stack"><output id="draft-meter" aria-label="IRC message length"></output><button id="send" type="submit" aria-label="Send message">[send]</button></div>
   </form>
 </div></main></body></html>

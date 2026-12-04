@@ -22,3 +22,18 @@
 #message::placeholder{color:var(--muted)}#message:focus-visible{outline:2px solid var(--warn);outline-offset:-2px}
 @media(max-width:600px){#message{min-height:44px;font-size:16px}}
 .terminal-tools{display:flex;align-items:center;flex:none;gap:.15rem}.terminal-tools #image-toggle{white-space:nowrap;font-size:.8em;padding:0 .28rem}.titlebar .terminal-tools #image-toggle[aria-pressed=true]{color:var(--bright);box-shadow:inset 0 -2px 0 var(--accent)}.image-preview{display:flex;flex-wrap:wrap;align-items:center;gap:.15rem .6rem;margin:.2rem 0 .45rem;max-width:100%;min-width:0;padding-left:.48rem;border-left:1px solid var(--line)}.image-preview button{color:var(--accent);padding:.2rem .3rem;text-align:left}.image-host,.image-status{color:var(--muted);overflow-wrap:anywhere;font-size:.85em}.image-preview img{display:block;flex:0 1 auto;max-width:100%;max-height:min(240px,42dvh);width:auto;height:auto;object-fit:contain}.image-frame{width:100%;min-width:0;padding:.15rem 0}@media(max-width:600px){.image-preview button{min-height:44px}.titlebar .terminal-tools #image-toggle{min-height:2.3rem}}
+
+/* Fit the visible keyboard viewport. Only scrollable panes can grow with content. */
+.terminal{position:absolute;top:var(--viewport-top,0px);left:var(--viewport-left,0px);inline-size:var(--viewport-width,100%);max-inline-size:100%;min-inline-size:0;min-block-size:0;overflow:hidden;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+.terminal>*{min-inline-size:0}.screen{min-block-size:0;overflow:auto;overflow-wrap:anywhere}
+.chrome{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,auto) auto;max-block-size:calc(var(--viewport,100dvh) - 3.1rem);min-block-size:0;overflow:hidden}
+.chrome-tray{min-inline-size:0;min-block-size:0;max-block-size:min(38dvh,calc(var(--viewport,100dvh) * .34));overflow:auto;overscroll-behavior:contain}
+.statusbar #window{min-width:0;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.titlebar h1{min-width:0;overflow:hidden;text-overflow:ellipsis}.terminal-tools{flex-shrink:0}
+#composer{min-inline-size:0}.send-stack{min-inline-size:0;display:flex;flex-direction:column;align-items:flex-end;flex:none}
+#draft-meter{font-size:.68rem;white-space:nowrap;color:var(--muted);line-height:1.1;padding-right:.25rem}
+#draft-meter[data-over=true]{color:var(--warn);font-weight:700}
+#message{max-height:min(7rem,calc(var(--viewport,100dvh) * .27));overflow:auto;overscroll-behavior:contain}
+:root[data-compact=short] #message{max-height:min(4rem,calc(var(--viewport,100dvh) * .24))}
+:root[data-compact=short] .chrome-tray{max-block-size:calc(var(--viewport,100dvh) * .30)}
+:root[data-compact=short] .image-preview img{max-height:min(180px,calc(var(--viewport,100dvh) * .38))}

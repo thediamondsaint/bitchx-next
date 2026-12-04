@@ -22,3 +22,10 @@ Regression checks at 320px and 390px cover complete words, long unbroken URLs, U
 ## Default-on image privacy checks
 
 A fresh app session previews images only in the foreground view of a joined channel. A saved Off preference is not overridden. Inbox/Status images, including private messages, stay click-to-view. Preview candidates must be direct HTTPS raster-looking URLs on named hosts; explicit local/IP hosts, URL credentials, nonstandard ports and non-image paths do not get a preview. At most twelve recent image-bearing lines in the active channel can be loaded automatically. Requests go from the browser to the external host with no referrer; the host can still see the viewer's IP. No backend fetch or upload is added. Phone-size regression tests use intercepted fixture images, not real IRC or external image hosts.
+
+## Input and viewport audit
+
+- Outbound messages are counted in UTF-8 including the IRC command and destination. The composer shows a byte meter and keeps drafts that exceed the 510-byte wire limit, rather than truncating or sending them. Paste is normalized to one IRC line and the local editor retains at most 2,048 UTF-16 units.
+- The TLS bridge frames upstream input in a fixed 8 KiB buffer (plus a CR), preserves UTF-8 across chunks, applies browser socket backpressure, and rejects overlong input. Browser scrollback is limited to 400 lines and 384 KiB of estimated entry data. Chat bursts coalesce updates per animation frame.
+- The app follows the visual viewport at normal zoom. Chrome controls and scrollback scroll inside the window instead of growing the page. Draft height is bounded; Send remains in the dock. Intentional pinch zoom is preserved.
+- Stress fixtures cover 280px through 568px wide, landscape, 214px and 160px simulated keyboard heights, 500-message bursts, 8 joined channels, long topics, exact-limit multibyte input, and on-screen and keyboard Send. This is browser emulation; the physical iPhone keyboard was not inspected.

@@ -1,12 +1,13 @@
 import {imageLinks} from "./images.mjs";
 import {plainFrames,saslAgent} from "./sasl.mjs";
-import {validNick,validChannel,fold,clean,parse,outbound} from "./irc.mjs";
+import {validNick,validChannel,fold,clean,parse,outbound,IRC_SEND_BYTES,IRC_RECEIVE_BYTES,utf8Size} from "./irc.mjs";
 const rooms = [...document.querySelectorAll("[data-room]")];
 const nav = document.querySelector("nav");
 const statusRoom = "status";
 const joinForm = document.querySelector("#join-form");
 const joinControl = document.querySelector("#join-control");
 const joinField = document.querySelector("#join-name");
+const tray=document.querySelector(".chrome-tray");
 const info = document.querySelector("#channel-info"), topic = document.querySelector("#topic");
 const membersButton = document.querySelector("#members"), rosterPanel = document.querySelector("#roster");
 const rosterList = document.querySelector("#roster-list");
@@ -26,6 +27,35 @@ const output = document.querySelector("#output");
 const state = document.querySelector("#state");
 const form = document.querySelector("#composer");
 const message = document.querySelector("#message");
+const meter=document.querySelector("#draft-meter");
+const MAX_DRAFT_UNITS=2048, MAX_LINES=400, MAX_SCROLLBACK_BYTES=384*1024, MAX_FRAME_BYTES=IRC_RECEIVE_BYTES*6+64;
+let scrollbackBytes=0, updateScheduled=false, rosterSignature=null;
+function scheduleDraw(){
+  if(updateScheduled)return;
+  updateScheduled=true;
+  requestAnimationFrame(()=>{updateScheduled=false;draw();});
+}
+function wireDraft(text){
+  if(!text.startsWith("/")){
+    const destination=joined.get(room)?.label;
+    return destination?"PRIVMSG "+destination+" :"+text:null;
+  }
+  const direct=/^\/(msg|notice)\s+(\S+)\s+(.*)$/i.exec(text);
+  if(direct)return (direct[1].toLowerCase()==="msg"?"PRIVMSG":"NOTICE")+" "+direct[2]+" :"+direct[3];
+  const action=/^\/me\s+(.*)$/i.exec(text), target=joined.get(room)?.label;
+  if(action && target)return "PRIVMSG "+target+" :\x01ACTION "+action[1]+"\x01";
+  return null;
+}
+function inspectDraft(){
+  const text=message.value.trim(), line=wireDraft(text);
+  const size=line?utf8Size(line):0, tooLong=size>IRC_SEND_BYTES;
+  const label=size?size+"/"+IRC_SEND_BYTES+" B":"";
+  if(meter.textContent!==label)meter.textContent=label;
+  meter.hidden=!size;
+  meter.dataset.over=String(tooLong);
+  message.setAttribute("aria-invalid",String(tooLong));
+  return {size,tooLong};
+}
 const mode = document.querySelector("#mode");
 const note = document.querySelector("#note");
 const sigil = document.querySelector("#sigil");
@@ -52,7 +82,7 @@ function atBottom() { return screen.scrollHeight - screen.clientHeight - screen.
 function notify(text) {
   const li = document.createElement("li");
   li.className = "terminal-output";
-  li.textContent = "*** " + text;
+  li.textContent = "*** " + String(text).slice(0,1400);
   output.append(li);
   while (output.children.length > 24) output.firstElementChild.remove();
   jump();
@@ -158,9 +188,14 @@ function draw(force = false, preserveTop = false) {
   membersButton.textContent="[users "+(channel?.members.size??0)+"]";
   membersButton.setAttribute("aria-expanded",String(!!channel && showMembers));
   rosterPanel.hidden=!channel || !showMembers;
-  if(!rosterPanel.hidden) rosterList.replaceChildren(...[...channel.members.values()].sort((a,b)=>a.localeCompare(b)).map(n=>{
-    const li=document.createElement("li");li.textContent=n;return li;
-  }));
+  if(!rosterPanel.hidden) {
+    const names=[...channel.members.values()].sort((a,b)=>a.localeCompare(b)), signature=names.join("\0");
+    if(signature!==rosterSignature){
+      rosterSignature=signature;
+      rosterList.replaceChildren(...names.map(n=>{const li=document.createElement("li");li.textContent=n;return li;}));
+    }
+  }
+  inspectDraft();
   message.placeholder=channel ? "Message "+channel.label : "Type /help or /join";
   const rows = entries.filter(e=>e.room===room && e.id>(hiddenThrough.get(room)||0) &&
     (!filter || (e.nick+" "+e.text).toLowerCase().includes(filter))).map(messageView);
@@ -233,11 +268,15 @@ function resetChannels() {
 }
 function add(target,nick,text,style) {
   if(target!==statusRoom&&!joined.has(target))return;
-  entries=[...entries,{room:target,nick:clean(nick),text:clean(text),id:++id,time:Date.now(),style}].slice(-850);
+  const safeText=clean(text).slice(0,IRC_RECEIVE_BYTES), safeNick=clean(nick).slice(0,128);
+  const bytes=utf8Size(safeText)+utf8Size(safeNick)+48;
+  entries.push({room:target,nick:safeNick,text:safeText,id:++id,time:Date.now(),style,bytes});
+  scrollbackBytes+=bytes;
+  while(entries.length>MAX_LINES || scrollbackBytes>MAX_SCROLLBACK_BYTES)scrollbackBytes-=entries.shift().bytes;
   if(target!==room && nick && joined.has(target)) {
     const channel=joined.get(target);channel.unread=Math.min(99,channel.unread+1);
   }
-  draw();
+  scheduleDraw();
 }
 function connection(value) {
   state.textContent=value;
@@ -253,7 +292,7 @@ function authFailed(reason) {
 function toggleJoin(open) {
   joinForm.hidden=!open;
   joinControl.setAttribute("aria-expanded",String(open));
-  if(open)joinField.focus();
+  if(open){joinField.focus({preventScroll:true});tray.scrollTop=tray.scrollHeight;}
 }
 function transmit(line) {
   if (ws?.readyState!==1 || ws.bufferedAmount>4096 || !outbound(line)) return false;
@@ -316,7 +355,7 @@ function onIRC(line) {
         const view=markJoined(a,!!request?.focus);
         add(view.key,"","Joined "+view.label);
       } else if(channel && validNick(m.nick)) {
-        memberStores(channel).forEach(members=>members.set(fold(m.nick),m.nick));draw();
+        memberStores(channel).forEach(members=>{if(members.size<1000 || members.has(fold(m.nick)))members.set(fold(m.nick),m.nick);});scheduleDraw();
       }
       return;
     case "PART": case "KICK": {
@@ -396,7 +435,7 @@ function openSession() {
   ws=next;
   deadline=setTimeout(()=>{ if(ws===next && !ready) next.close(); },18000);
   next.onmessage=e=>{
-    if(ws!==next || typeof e.data!=="string" || e.data.length>12000) return;
+    if(ws!==next || typeof e.data!=="string" || e.data.length>MAX_FRAME_BYTES || utf8Size(e.data)>MAX_FRAME_BYTES) return;
     try {
       const value=JSON.parse(e.data);
       if(value.ready===true) {
@@ -405,7 +444,7 @@ function openSession() {
           auth.start();
         }
         if(active){transmit("NICK "+currentNick);transmit("USER bitchx 0 * :BitchX Next");}
-      } else onIRC(value.line);
+      } else if(typeof value.line==="string" && utf8Size(value.line)<=IRC_RECEIVE_BYTES)onIRC(value.line);
     } catch {}
   };
   next.onclose=e=>{
@@ -455,7 +494,9 @@ function showHelp() {
 }
 function sendChat(target,text, type="PRIVMSG", action=false) {
   if(!ready || (validChannel(target)&&!joined.has(fold(target)))) {notify("Connect and join before sending. Nothing was sent.");return false;}
-  if(!transmit(type+" "+target+" :"+(action?"\x01ACTION "+text+"\x01":text))) {notify("Not sent: check connection or shorten the message.");return false;}
+  const line=type+" "+target+" :"+(action?"\x01ACTION "+text+"\x01":text), size=utf8Size(line);
+  if(size>IRC_SEND_BYTES){notify("Draft kept: "+(size-IRC_SEND_BYTES)+" bytes over the IRC limit. Shorten it and try again.");return false;}
+  if(!transmit(line)) {notify("Not sent. The draft is still in the input.");return false;}
   if(validChannel(target))add(fold(target),currentNick,(type==="NOTICE"?"[notice] ":"")+text, action?"action":undefined);
   else if(!isService(target))add(statusRoom,currentNick,"[to "+target+"] "+text);
   else notify("Sent to "+target+".");
@@ -526,16 +567,19 @@ document.addEventListener("keydown",e=>{
   if(e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key) && target){e.preventDefault();selectRoom(target);message.focus();}
 });
 function fitComposer() {
+  inspectDraft();
   const keepBottom=atBottom();
   message.style.height="auto";
   message.style.height=message.scrollHeight+"px";
   if(keepBottom)jump();
 }
 message.addEventListener("input",()=>{
-  if(/[\r\n]/.test(message.value)){
+  if(/[\r\n]/.test(message.value) || message.value.length>MAX_DRAFT_UNITS){
     const cursor=message.selectionStart;
     const prefix=message.value.slice(0,cursor).replace(/[\r\n]+/g," ");
-    message.value=message.value.replace(/[\r\n]+/g," ");
+    const normalized=message.value.replace(/[\r\n]+/g," ");
+    message.value=normalized.slice(0,MAX_DRAFT_UNITS).replace(/[\ud800-\udbff]$/,"");
+    if(normalized.length>MAX_DRAFT_UNITS)notify("The draft reached its editing limit.");
     message.setSelectionRange(prefix.length,prefix.length);
   }
   fitComposer();
@@ -558,6 +602,7 @@ message.addEventListener("keydown",e=>{
 form.addEventListener("submit",e=>{
   e.preventDefault();
   const text=message.value.trim();if(!text)return;
+  if(text.length>MAX_DRAFT_UNITS){notify("Draft kept: shorten the text before sending.");return;}
   if(!text.startsWith("/") && !joined.has(room)) {
     notify("No joined channel selected. Use /join #channel or /msg nick text. Draft kept.");
     return;
@@ -575,11 +620,24 @@ window.addEventListener("pagehide",()=>disconnect(true));
 window.addEventListener("pageshow",()=>{if(active)openSession();});
 window.addEventListener("offline",()=>{if(active)disconnect(false);});
 window.addEventListener("online",()=>{if(active)openSession();});
-function fit() {
-  if(window.visualViewport?.scale===1)document.documentElement.style.setProperty("--viewport",Math.round(window.visualViewport.height)+"px");
+let viewFrame=0;
+function fit(){
+  const vv=window.visualViewport;
+  if(vv && vv.scale!==1)return; // Preserve user pinch-zoom.
+  const h=Math.max(1,Math.floor(vv?.height??window.innerHeight)),w=Math.max(1,Math.floor(vv?.width??window.innerWidth));
+  const root=document.documentElement;
+  root.style.setProperty("--viewport",h+"px");
+  root.style.setProperty("--viewport-width",w+"px");
+  root.style.setProperty("--viewport-top",Math.max(0,Math.round(vv?.offsetTop??0))+"px");
+  root.style.setProperty("--viewport-left",Math.max(0,Math.round(vv?.offsetLeft??0))+"px");
+  root.dataset.compact=h<360?"short":"normal";
+  if(document.activeElement===joinField)tray.scrollTop=tray.scrollHeight;
   fitComposer();
-  if(document.activeElement===message)jump();
 }
-window.visualViewport?.addEventListener("resize",fit);window.addEventListener("resize",fit);fit();
+function scheduleFit(){if(viewFrame)return;viewFrame=requestAnimationFrame(()=>{viewFrame=0;fit();});}
+window.visualViewport?.addEventListener("resize",scheduleFit);
+window.visualViewport?.addEventListener("scroll",scheduleFit);
+window.addEventListener("resize",scheduleFit);
+fit();
 renderImageToggle();connection("OFFLINE");draw();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});

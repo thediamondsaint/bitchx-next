@@ -1,3 +1,7 @@
+export const IRC_SEND_BYTES=510;
+export const IRC_RECEIVE_BYTES=8192;
+const encoder=new TextEncoder();
+export const utf8Size=text=>encoder.encode(text).byteLength;
 export const validNick = n => typeof n === "string" && /^[A-Za-z_\[\]{}\\`^|][A-Za-z0-9_\[\]{}\\`^|-]{0,29}$/.test(n);
 export const validChannel = n => typeof n === "string" && /^[#&][^\s,():\x00-\x1f\x7f]{1,49}$/.test(n);
 export const fold = n => n.toLowerCase().replace(/[\[\]\\^]/g, ch => ({"[":"{","]":"}","\\":"|","^":"~"}[ch]));
@@ -15,7 +19,7 @@ export function parse(line) {
   return {nick:prefix.split("!")[0],command,params};
 }
 export function outbound(line) {
-  if (typeof line !== "string" || new TextEncoder().encode(line).length>510 || /[\r\n\0]/.test(line)) return false;
+  if (typeof line !== "string" || utf8Size(line)>IRC_SEND_BYTES || /[\r\n\0]/.test(line)) return false;
   const cmd = parse(line);
   if (!cmd || cmd.nick || !/^[A-Z]+(?: |$)/.test(line)) return false;
   const [a,b,c,d]=cmd.params;
