@@ -1,4 +1,10 @@
 use serde::{Deserialize, Serialize};
+use std::{
+    sync::atomic::{AtomicU64, Ordering},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+static LAST_ENTRY: AtomicU64 = AtomicU64::new(0);
 
 pub const ROOMS: [&str; 2] = ["#twisted", "#dev"];
 pub const LIMIT: usize = 128;
@@ -8,6 +14,30 @@ pub struct Entry {
     pub room: String,
     pub nick: String,
     pub text: String,
+    pub id: u64,
+    pub time: u64,
+}
+
+impl Entry {
+    pub fn new(room: String, nick: String, text: String) -> Self {
+        let time = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64;
+        let prev = LAST_ENTRY
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+                Some((value + 1).max(time * 1000))
+            })
+            .expect("allocate message id");
+        let id = (prev + 1).max(time * 1000);
+        Self {
+            room,
+            nick,
+            text,
+            id,
+            time,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]

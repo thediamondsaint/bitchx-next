@@ -165,11 +165,11 @@ mod daemon {
                 );
                 match wrote {
                     Ok(()) => {
-                        shared.lock().expect("session").append(Entry {
-                            room: request.room,
-                            nick: nick.into(),
-                            text: request.text,
-                        });
+                        shared.lock().expect("session").append(Entry::new(
+                            request.room,
+                            nick.into(),
+                            request.text,
+                        ));
                         let _ = result.try_send(Reply::Written);
                     }
                     Err(error) => {
@@ -256,19 +256,18 @@ mod daemon {
                                 canonical_room(target).filter(|room| joined.contains(room))
                             {
                                 if !actor.is_empty() && !text.starts_with('\u{1}') {
-                                    shared.lock().expect("session").append(Entry {
-                                        room: room.into(),
-                                        nick: actor
+                                    shared.lock().expect("session").append(Entry::new(
+                                        room.into(),
+                                        actor
                                             .chars()
                                             .filter(|c| !c.is_control())
                                             .take(64)
                                             .collect(),
-                                        text: text
-                                            .chars()
+                                        text.chars()
                                             .filter(|c| !c.is_control())
                                             .take(500)
                                             .collect(),
-                                    });
+                                    ));
                                 }
                             }
                         }

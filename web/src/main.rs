@@ -15,6 +15,7 @@ use std::{
     collections::VecDeque,
     sync::{Arc, Mutex},
 };
+use subtle::ConstantTimeEq;
 
 const ADDRESS: &str = "127.0.0.1:8765";
 const ORIGIN: &str = "http://127.0.0.1:8765";
@@ -36,16 +37,16 @@ struct View {
 
 fn initial() -> Store {
     Arc::new(Mutex::new(VecDeque::from([
-        Entry {
-            room: ROOMS[0].into(),
-            nick: "system".into(),
-            text: "Local preview. These are not live TwistedNET messages.".into(),
-        },
-        Entry {
-            room: ROOMS[1].into(),
-            nick: "system".into(),
-            text: "Try the composer here. Nothing leaves this computer.".into(),
-        },
+        Entry::new(
+            ROOMS[0].into(),
+            "system".into(),
+            "Local preview. These are not live TwistedNET messages.".into(),
+        ),
+        Entry::new(
+            ROOMS[1].into(),
+            "system".into(),
+            "Try the composer here. Nothing leaves this computer.".into(),
+        ),
     ])))
 }
 
@@ -104,11 +105,7 @@ async fn compose(
             if entries.len() == LIMIT {
                 entries.pop_front();
             }
-            entries.push_back(Entry {
-                room: input.room,
-                nick: "you".into(),
-                text: input.text,
-            });
+            entries.push_back(Entry::new(input.room, "you".into(), input.text));
         }
         #[cfg(unix)]
         Backend::Daemon(path) => match daemon_call(path, Request::Send(input)).await {
@@ -120,18 +117,32 @@ async fn compose(
     }
     Ok(StatusCode::CREATED)
 }
+#[derive(Clone)]
+enum Boundary {
+    Local,
+    Gateway(Arc<str>),
+}
+
 async fn host_guard(
-    headers: axum::extract::Request,
+    State(boundary): State<Boundary>,
+    request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
-    if headers
-        .headers()
-        .get(header::HOST)
-        .and_then(|h| h.to_str().ok())
-        != Some(ADDRESS)
-    {
+    let headers = request.headers();
+    let allowed = match boundary {
+        Boundary::Local => headers.get(header::HOST).and_then(|h| h.to_str().ok()) == Some(ADDRESS),
+        Boundary::Gateway(expected) => {
+            let mut values = headers.get_all("x-bx-container-key").iter();
+            let matched = values
+                .next()
+                .is_some_and(|v| bool::from(v.as_bytes().ct_eq(expected.as_bytes())));
+            matched && values.next().is_none()
+        }
+    };
+    if !allowed {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let headers = request;
     let mut resp = next.run(headers).await;
     resp.headers_mut().insert(header::CONTENT_SECURITY_POLICY, header::HeaderValue::from_static("default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"));
     resp.headers_mut().insert(
@@ -143,6 +154,18 @@ async fn host_guard(
 
 #[tokio::main]
 async fn main() {
+    let gateway_key = std::env::var_os("BX_CONTAINER_KEY");
+    let (boundary, listen) = match gateway_key {
+        Some(key) => {
+            let key = key.into_string().expect("gateway secret must be text");
+            assert!(
+                key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()),
+                "gateway secret must be 64 hexadecimal characters"
+            );
+            (Boundary::Gateway(Arc::from(key)), "0.0.0.0:8765")
+        }
+        None => (Boundary::Local, ADDRESS),
+    };
     let socket = std::env::var_os("BX_SESSION_SOCKET");
     let backend = match socket {
         None => Backend::Demo(initial()),
@@ -206,9 +229,9 @@ async fn main() {
         )
         .route("/api/history", get(history).post(compose))
         .layer(DefaultBodyLimit::max(4096))
-        .layer(axum::middleware::from_fn(host_guard))
+        .layer(axum::middleware::from_fn_with_state(boundary, host_guard))
         .with_state(backend);
-    let listener = tokio::net::TcpListener::bind(ADDRESS)
+    let listener = tokio::net::TcpListener::bind(listen)
         .await
         .expect("bind loopback");
     println!("BitchX Next Web: {ORIGIN}");

@@ -1,13 +1,29 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#141617"><title>BitchX Next Web</title>
+<html lang="en" data-theme="classic"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#080b15"><title>BitchX Next // Terminal</title>
 <link rel="stylesheet" href="/style.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">
 <script src="/app.js" defer></script>
-</head><body><main>
-<header><div><small>IRC / WEB EDITION</small><h1>BitchX Next</h1></div><span class="badge" id="mode">LOCAL PREVIEW</span></header>
-<nav aria-label="Channels"><button type="button" data-room="#twisted" aria-pressed="true">#twisted</button><button type="button" data-room="#dev" aria-pressed="false">#dev</button></nav>
-<section aria-labelledby="room"><h2 id="room">#twisted</h2><p id="state" role="status">Loading local session…</p><ol id="messages" aria-label="Conversation"></ol></section>
-<form id="composer"><label for="message">Message</label><div class="compose"><input id="message" maxlength="400" required autocomplete="off" placeholder="Type a demo message"><button>Send</button></div></form>
-<footer id="note">Wait for the connection mode before sending.</footer>
-</main></body></html>
+</head><body><main class="terminal" aria-label="BitchX Next Terminal">
+<header class="titlebar"><h1><span aria-hidden="true">[BX]</span> BitchX Next<span class="edition"> // TERMINAL</span></h1><button type="button" id="help" aria-label="Show command help">[?]</button></header>
+<section id="screen" class="screen" aria-label="Terminal scrollback" tabindex="0">
+<header class="motd"><pre aria-hidden="true"> ____  _ _       _     __  __
+| __ )(_) |_ ___| |__  \ \/ /
+|  _ \| | __/ __| '_ \  \  /
+| |_) | | || (__| | | | /  \
+|____/|_|\__\___|_| |_|/_/\_\</pre>
+<p><span class="sys-prefix">***</span> BitchX Next Web <span class="soft">[terminal beta]</span></p>
+<p><span class="sys-prefix">***</span> Type <kbd>/help</kbd> to list commands.</p>
+<p id="note"><span class="sys-prefix">***</span> Waiting for the session.</p></header>
+<ol id="messages" aria-label="Chat transcript"></ol>
+<ol id="output" aria-label="Terminal output" aria-live="polite"></ol>
+</section>
+<div class="chrome">
+  <div class="statusbar"><span id="window">[1:#twisted]</span><span id="mode">STARTING</span><span id="state" role="status">CONNECTING</span><button type="button" id="bottom" aria-label="Jump to the latest line">[↓]</button></div>
+  <nav aria-label="Channel windows"><button type="button" data-room="#twisted" aria-pressed="true">[1:#twisted]</button><button type="button" data-room="#dev" aria-pressed="false">[2:#dev]</button></nav>
+  <form id="composer" autocomplete="off">
+    <label id="prompt" for="message"><span class="sr-only">Command or message</span><span id="sigil" aria-hidden="true">BX&gt;</span></label>
+    <input id="message" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a message or /help">
+    <button id="send" type="submit">[enter]</button>
+  </form>
+</div></main></body></html>

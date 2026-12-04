@@ -27,3 +27,14 @@ jobs:
           python3 web/smoke.py
       - name: Verify independent IRC session service
         run: python3 web/session_smoke.py
+      - name: Test deployment access gate
+        run: |
+          node --test web/deploy/cloudflare/gate.test.mjs
+          node --check web/deploy/cloudflare/worker.mjs
+          sh -n web/deploy/container-entry.sh
+      - name: Build the terminal UI demo
+        run: |
+          python3 web/deploy/static_preview.py "${RUNNER_TEMP}/bx-terminal"
+          node --check "${RUNNER_TEMP}/bx-terminal/app.js"
+      - name: Build container image
+        run: docker build -t bx-preview -f web/Dockerfile web

@@ -26,3 +26,9 @@ web/target/debug/bitchx-web-preview
 Run both processes under your own Unix account. Start in a fresh private directory (mode 0700); the socket is mode 0600. Keep the daemon running to preserve the session, and stop it separately when finished. A send indicates a socket write, not delivery to another person. Live TwistedNET and mobile installation are not covered by the fixture.
 
 **Do not publish this preview or put it behind a reverse proxy.** Loopback-only HTTP is not account authentication. Before an internet beta, add an authenticated HTTPS gateway, account/device separation, opt-in durable history, abuse controls, and mobile installation tests. DMs, encrypted logs, notification settings, and signed Windows packaging are separate milestones. TLS to an IRC server does not make an IRC channel or DM end-to-end encrypted.
+
+## Terminal controls and hosting
+
+The terminal UI has a classic ANSI-inspired color palette and optional PowerShell blue or amber themes. Type `/help` at the prompt. Use `/join #dev` or click a channel window, `/find` to filter the current view, `/clear` to hide the current viewport (not erase storage), and arrow keys to recall input. Tab completes an unambiguous command. The browser interprets these supported commands locally; it does not forward arbitrary slash commands to IRC.
+
+See [private hosting staging](deploy/cloudflare/README.md). The Vercel UI demo sends no live messages.
