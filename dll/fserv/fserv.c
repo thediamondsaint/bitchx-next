@@ -911,7 +911,7 @@ int search_proc(char *which, char *str, char **unused)
 	return 1;
 }
 
-void impress_me(void *args)
+static int impress_me(void *args, char *subargs)
 {
 	int		timer;
 	char		*ch = NULL;
@@ -979,6 +979,7 @@ void impress_me(void *args)
 	}
 	add_timer(0, empty_string, timer * 1000, 1, impress_me, NULL, NULL, -1, "fserv");
 	new_free(&ch);
+	return 0;
 }
 
 BUILT_IN_FUNCTION(func_convert_mp3time)
