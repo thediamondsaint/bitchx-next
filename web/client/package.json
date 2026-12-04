@@ -1,1 +1,0 @@
-{"name":"bitchx-next-client","private":true,"type":"module","engines":{"node":"24.x"},"dependencies":{"ws":"8.23.1"},"scripts":{"test":"node --test","dev":"node local.mjs"}}

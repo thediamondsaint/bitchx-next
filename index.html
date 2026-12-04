@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0b16">
+<meta name="description" content="BitchX Next brings the original ANSI terminal to an installable IRC client for phone and desktop.">
+<title>BitchX Next | The terminal never left.</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="showcase.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <a href="#" class="wordmark"><span class="mark" aria-hidden="true">[BX]</span> BITCHX NEXT</a>
+  <nav aria-label="Showcase"><a href="#screenshots">Screenshots</a><a href="#commands">Commands</a><a href="#install">Install</a></nav>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="intro">
+    <div class="lead">
+      <p class="eyebrow"><span></span> WEB IRC / TERMINAL EDITION</p>
+      <h1 id="intro">The terminal<br>never left<span class="cursor" aria-hidden="true"></span></h1>
+      <p class="dek">Original BitchX ANSI artwork. Real IRC. One installable client for the phone in your pocket and the desktop on your desk.</p>
+      <div class="actions"><a class="button primary" href="https://bitchx-next-client.vercel.app/">Open BitchX Next <span aria-hidden="true">↗</span></a><a class="button secondary" href="#commands">Read the commands</a></div>
+      <p class="access">Hosted app: Vercel sign-in required. TwistedNET is the default and current network.</p>
+    </div>
+    <figure class="hero-shot">
+      <a href="assets/desktop-boot.png"><img src="assets/desktop-boot.png" width="1200" height="720" alt="BitchX Next desktop startup with the original cyan, lavender and green ANSI BitchX banner."></a>
+      <figcaption>01 / ORIGINAL ANSI STARTUP <span>Panasync artwork</span></figcaption>
+    </figure>
+  </section>
+  <section class="section" id="screenshots" aria-labelledby="screens-title">
+    <p class="eyebrow"><span></span> 01 / IN THE CLIENT</p>
+    <h2 id="screens-title">One terminal, two screens.</h2>
+    <div class="gallery">
+      <figure><a href="assets/desktop-channel.png"><img src="assets/desktop-channel.png" width="1200" height="720" loading="lazy" alt="Desktop channel view with a topic, user list, joined tabs, a sample inline image and one unread message in Dev."></a><figcaption>02 / DESKTOP CHAT <span>Click to enlarge</span></figcaption></figure>
+      <figure class="phone"><a href="assets/phone-channel.png"><img src="assets/phone-channel.png" width="780" height="1460" loading="lazy" alt="Phone chat with a wrapped multiline draft, a visible Send button, joined tabs and an inline image."></a><figcaption>03 / PHONE CHAT <span>Tap to enlarge</span></figcaption></figure>
+    </div>
+    <p class="caption">Captured from the working client using synthetic IRC messages and a local image fixture. No live chat, account details, or private messages are shown.</p>
+  </section>
+  <section class="section" aria-labelledby="features-title">
+    <p class="eyebrow"><span></span> 02 / HOW IT WORKS</p><h2 id="features-title">The parts that matter.</h2>
+    <div class="cards">
+      <article><span>01</span><h3>IRC, not imitation</h3><p>Verified TLS to TwistedNET, optional IRC account sign-in, channel topics, member lists, and unread counts. A tab opens only after your join succeeds.</p></article>
+      <article><span>02</span><h3>Images in the terminal</h3><p>Direct image links preview inline in the channel you’re viewing. Private messages stay tap-to-view. Turn channel previews off with <code>/images off</code>.</p></article>
+      <article><span>03</span><h3>Built for small screens</h3><p>Wrapped chat and drafts, keyboard Send, a UTF‑8 byte counter, and bounded scrollback. An overlong message stays in the draft instead of being cut off.</p></article>
+    </div>
+  </section>
+  <section class="section" id="install" aria-labelledby="install-title">
+    <p class="eyebrow"><span></span> 03 / GET ONLINE</p><h2 id="install-title">From link to Home Screen.</h2>
+    <ol class="steps">
+      <li><strong>Open the client.</strong> Use <a href="https://bitchx-next-client.vercel.app/">BitchX Next</a> and sign in to Vercel if prompted.</li>
+      <li><strong>Install it if you like.</strong> On iPhone, open in Safari, tap Share → Add to Home Screen, and turn on Open as Web App. On a supported desktop or Android browser, use its Install app option.</li>
+      <li><strong>Connect.</strong> Pick a nickname, tap Connect, and wait for <code>#twisted</code> to open. Use <code>/join #dev</code> to try another channel.</li>
+    </ol>
+    <p class="note"><strong>Foreground only.</strong> Closing the app pauses IRC. There’s no background connection, persistent chat history, or file upload. External image hosts can see your IP address when a preview loads.</p>
+  </section>
+  <section class="section" id="commands" aria-labelledby="commands-title">
+    <p class="eyebrow"><span></span> 04 / COMMAND REFERENCE</p><h2 id="commands-title">Everything starts with <code>/</code></h2>
+    <p class="caption">Square brackets mark optional arguments; a vertical bar separates choices. Type <code>/help</code> for the in-app list.</p>
+    <div class="commands">
+      <article><h3>Connect + channels</h3><dl>
+        <dt><code>/connect [nick]</code></dt><dd>Start a foreground IRC session.</dd>
+        <dt><code>/disconnect</code> · <code>/reconnect</code></dt><dd>Close or restart the connection.</dd>
+        <dt><code>/server</code></dt><dd>Show network and connection status.</dd>
+        <dt><code>/join #channel [key]</code></dt><dd>Join a channel; protected channels may require a key.</dd>
+        <dt><code>/part [#channel]</code></dt><dd>Leave the chosen or current channel.</dd>
+        <dt><code>/list</code> · <code>/names</code></dt><dd>List channels in Status or show the current channel roster.</dd>
+      </dl></article>
+      <article><h3>Talk + moderation</h3><dl>
+        <dt><code>/msg nick text</code> · <code>/me action</code></dt><dd>Send a private message or a channel action.</dd>
+        <dt><code>/notice target text</code></dt><dd>Send an IRC notice to a nick or joined channel.</dd>
+        <dt><code>/nick newname</code> · <code>/whois nick</code></dt><dd>Change nickname or inspect one in Status.</dd>
+        <dt><code>/topic [text]</code> · <code>/mode [flags]</code></dt><dd>Query or change current channel settings, subject to permissions.</dd>
+        <dt><code>/invite nick</code> · <code>/kick nick [reason]</code></dt><dd>Invite or remove a member when allowed by the server.</dd>
+        <dt><code>/away [message]</code></dt><dd>Set an away message or clear it with no argument.</dd>
+      </dl></article>
+      <article><h3>Make it yours</h3><dl>
+        <dt><code>/art on|off</code></dt><dd>Show or hide the original ANSI banner.</dd>
+        <dt><code>/theme classic|powershell|amber</code></dt><dd>Switch the terminal palette.</dd>
+        <dt><code>/images on|off</code> · <code>/time on|off</code></dt><dd>Toggle channel previews or displayed timestamps.</dd>
+        <dt><code>/find [text]</code> · <code>/clear</code></dt><dd>Filter or clear your current local view.</dd>
+        <dt><code>/install</code> · <code>/help</code></dt><dd>Show installation steps or the command list.</dd>
+      </dl></article>
+    </div>
+  </section>
+</main>
+<footer class="mast foot"><p>[BX] BitchX Next · Original BitchX ANSI artwork by Panasync.</p><nav aria-label="Project links"><a href="https://github.com/thediamondsaint/bitchx-next">Source</a><a href="https://github.com/thediamondsaint/bitchx-next/pull/2">Web development</a></nav></footer>
+</body>
+</html>

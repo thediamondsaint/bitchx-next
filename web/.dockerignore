@@ -1,5 +1,0 @@
-target
-.git
-.env
-.dev.vars
-.deploy
