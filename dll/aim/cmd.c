@@ -378,11 +378,11 @@ void awhois(IrcCommandDll *intp, char *command, char *args, char *subargs, char 
 		return;
 	}
 
-	statusprintf("%s", cparse("������---�--��-������---�--��-���������--- --  -", NULL));
+	statusprintf("%s", cparse("\332\304\304\304\304\304---\304--\304\304-\304\304\304\304\304\304---\304--\304\304-\304\304\304\304\304\304\304\304\304--- --  -", NULL));
         statusprintf("%s", cparse("| User       : $0-", "%s", b->name));
-        statusprintf("%s", cparse("� Class      : $0-", "%s", ((b->uc <= 5 && b->uc >= 0) ? USER_CLASSES[b->uc] : "Unknown")));
-        statusprintf("%s", cparse("� Evil       : $0-", "%d", b->evil));
-	statusprintf("%s", cparse("� SignOn     : $0-", "%s", my_ctime(b->signon)));
+        statusprintf("%s", cparse("\263 Class      : $0-", "%s", ((b->uc <= 5 && b->uc >= 0) ? USER_CLASSES[b->uc] : "Unknown")));
+        statusprintf("%s", cparse("\263 Evil       : $0-", "%d", b->evil));
+	statusprintf("%s", cparse("\263 SignOn     : $0-", "%s", my_ctime(b->signon)));
         statusprintf("%s", cparse(": Idle       : $0-", "%d", b->idle));
 }
 
