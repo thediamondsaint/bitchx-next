@@ -2914,7 +2914,7 @@ struct	hostent	*ar_answer(char *reip, int size, void (*func)(struct reslist *) )
 	 */
 	hp->h_addrtype = AF_INET;
 	hp->h_length = sizeof(struct in_addr);
-	malloc_strcpy(&hp->h_name, rptr->re_he.h_name);
+	hp->h_name = m_strdup(rptr->re_he.h_name);
 	/*
 	 * Count IP#'s.
 	 */

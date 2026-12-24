@@ -102,9 +102,8 @@
 #define DCC_CNCT_PEND	0x00200000
 #endif
 
-#ifdef HAVE_SSL
+/* Reserved legacy request bit; reject it even in builds without TLS. */
 #define DCC_SSL		0x04000000
-#endif
 
 #define DCC_QUEUE	0x00400000
 #define DCC_TDCC	0x00800000

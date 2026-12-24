@@ -173,6 +173,7 @@ typedef	struct
 /* sent_nick: the nickname of the last person to whom you sent a privmsg */
 	char *sent_nick;
 	char *sent_body;
+	int sasl_state;
 }	Server;
 
 typedef struct ser_group_list
@@ -401,6 +402,9 @@ NotifyItem	*get_server_notify_list		(int);
 	char *get_server_sasl_nick(int);
 //	void set_server_sasl_pass(int, const char *);
 	char *get_server_sasl_pass(int);
+	void server_sasl_cap(int, const char *, const char *);
+	void server_sasl_authenticate(int, const char *);
+	void server_sasl_result(int, int);
 				
 #define USER_MODE	0x0001
 #define USER_MODE_A	USER_MODE << 0

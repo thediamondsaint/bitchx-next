@@ -33,8 +33,15 @@ void (*chatprintf)(char *, ...) = statusprintf;
 
 /* LIBToc Call back functions */
 
+static int (*input_callback)(int);
+
+static void dispatch_input(int fd) {
+	input_callback(fd);
+}
+
 int toc_add_input_stream(int fd,int (*func)(int)) {
-	sock_read_id = add_socketread(fd, 0, 0, "bleh", func, func);	
+	input_callback = func;
+	sock_read_id = add_socketread(fd, 0, 0, "bleh", dispatch_input, dispatch_input);
         return 1;
 }
 
