@@ -63,6 +63,26 @@ h1 em { color:#c3185b; text-shadow:2px 2px 0 #fff4df,4px 4px 0 var(--ink); }
 .tablet-stage .photo-set .host { position:static; width:100%; height:auto; transform:none; animation:comic-ink 7s ease-in-out infinite; }
 @keyframes comic-ink { 0%,100% { filter:none; } 50% { filter:saturate(1.045); } }
 @media(prefers-reduced-motion:reduce){ .tablet-stage .photo-set .host{animation:none} }
+.feature-spread{padding-block:clamp(34px,5vw,66px) 0}
+.feature-spread h2{font-size:clamp(2.3rem,5.8vw,5rem);line-height:.95;margin:.28em 0 .2em}
+.feature-spread .intro{margin:0 0 1.35rem;max-width:45rem;color:#392634}
+.feature-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.feature-panel{min-width:0;padding:clamp(14px,2.4vw,24px);background:var(--paper);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
+.feature-panel.splash{grid-column:span 2;background:var(--ink);color:#fff8e8}
+.feature-panel.aside{background:#fce156}
+.feature-panel.wide{grid-column:span 2;background:#ffc1d3}
+.feature-panel h3{font:400 clamp(1.45rem,3.2vw,2.7rem)/1 var(--display);margin:0 0 .46em;text-transform:uppercase}
+.feature-panel p{margin:0 0 .7em}.feature-panel p:last-child{margin-bottom:0}
+.feature-panel code{font:800 1em var(--mono);overflow-wrap:anywhere}
+.feature-panel a{font-weight:700;text-underline-offset:3px;display:inline-block;padding:.4rem 0}
+.feature-panel.splash a{color:#fce156}
+.feature-panel img{display:block;width:100%;height:auto;border:2px solid #fff8e8;margin-top:.65rem}
+.channel-panel{display:flex;flex-direction:column;align-items:flex-start}
+.channel-panel .channel-callout{margin:auto 0 0 0;padding:clamp(12px,2.2vw,22px);background:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:800 clamp(.86rem,2vw,1.12rem)/1.5 var(--mono);transform:rotate(-1deg)}
+.fact-label{display:inline-block;border:2px solid var(--ink);background:#ff82b1;color:var(--ink);padding:.18em .5em;margin-bottom:.65rem;font:800 .75rem var(--mono);letter-spacing:.06em}
+.feature-panel.splash .fact-label{background:#fce156;border-color:#fce156}
+@media(max-width:790px){.feature-panels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.feature-panels{grid-template-columns:minmax(0,1fr)}.feature-panel.splash,.feature-panel.wide{grid-column:auto}}
 </style>
 </head>
 <body>
@@ -79,6 +99,20 @@ h1 em { color:#c3185b; text-shadow:2px 2px 0 #fff4df,4px 4px 0 var(--ink); }
 </figure>
 </section>
 <div class="strip"><div class="wrap"><span>✦ ORIGINAL ANSI ART</span><span>✦ INSTALLABLE WEB CLIENT</span><span>✦ NO ONE WILL ASK YOU TO LIKE AND SUBSCRIBE</span></div></div>
+<section class="feature-spread wrap" id="features" aria-labelledby="features-title">
+  <p class="kicker">The feature spread · Actual facts, questionable jokes</p>
+  <h2 id="features-title">Now with more ASCII!</h2>
+  <p class="intro">Technically, the startup art is ANSI. Bytey has already printed the stickers.</p>
+  <div class="feature-panels">
+    <article class="feature-panel splash"><span class="fact-label">01 / THE SPLASH PAGE</span><h3>All this, made of characters.</h3><p>The web client opens with the original BitchX ANSI banner by Panasync. Three terminal palettes—classic, PowerShell, and amber. No glitter got into your GPU.</p><a href="guide.html#screenshots">See real client screenshots ↗</a><img src="assets/desktop-boot.png" alt="BitchX Next startup showing the original colored ANSI banner" width="1200" height="720" loading="lazy"></article>
+    <article class="feature-panel aside channel-panel"><span class="fact-label">02 / NO IMAGINARY FRIENDS</span><h3>One server. Real people.</h3><p>The web client connects to TwistedNET. Type <code>/join #twisted</code> or try <code>#dev</code>. A channel tab opens only when the server confirms your join.</p><p>Bytey calls this “being on the list.”</p><p class="channel-callout">&lt;Bytey&gt; Is <code>#dev</code> a channel or your nickname for Dave?</p></article>
+    <article class="feature-panel"><span class="fact-label">03 / POCKET EDITION</span><h3>Fits in your phone.</h3><p>Install it from a supported browser. The composer wraps long drafts and counts UTF-8 bytes without chopping your message in half.</p><a href="guide.html#install">See how to install ↗</a></article>
+    <article class="feature-panel"><span class="fact-label">04 / SLASH ACTION</span><h3>Say it with a slash.</h3><p><code>/me</code> narrates your actions, <code>/msg</code> sends a private message, and <code>/whois</code> tells you who’s who. <code>/help</code> is also a perfectly valid coping strategy.</p><a href="guide.html#commands">See the command reference ↗</a></article>
+    <article class="feature-panel"><span class="fact-label">05 / PICTURE DAY</span><h3>Even pixels can party.</h3><p>Direct HTTPS image links can preview in chat; private messages stay tap-to-view. <code>/images off</code> disables automatic previews. Image hosts can still see your IP when you load one.</p></article>
+    <article class="feature-panel aside"><span class="fact-label">06 / OFF THE CLOCK</span><h3>No zombie sessions.</h3><p>Close the web app and your IRC connection ends. Scrollback isn’t saved as permanent history. Bytey can’t haunt the channel while you sleep.</p></article>
+    <article class="feature-panel wide"><span class="fact-label">07 / THE CLASSIC C CLIENT</span><h3>Checks IDs at the door.</h3><p>In the native client, IRC TLS verifies the certificate and server name. SASL PLAIN requires verified TLS, and legacy DCC SSL is disabled. Plain DCC is still available and isn’t encrypted.</p><a href="https://github.com/thediamondsaint/bitchx-next/pull/1">See the native security and build changes ↗</a></article>
+  </div>
+</section>
 <section class="below wrap" id="demo" aria-labelledby="demo-title">
 <div><p class="kicker">01 / Try it without signing in</p><h2 id="demo-title">Talk terminal to me.</h2><div class="console"><p class="flag">[BX] &nbsp; OFFLINE DEMO · NO IRC CONNECTION</p><div class="log" id="log" role="log" aria-label="Demo transcript"><p>[Status] Type /help for demo commands.</p><p>&lt;Bytey&gt; I brought a spoon. Is this the fork?</p></div><form id="terminal"><label for="cmd"><span aria-hidden="true">&gt;_</span><span style="position:absolute;width:1px;height:1px;clip-path:inset(50%)">Demo command</span></label><input id="cmd" type="text" maxlength="180" autocomplete="off" spellcheck="false" placeholder="/help"><button type="submit">Send</button></form></div></div>
 <div class="side"><p class="kicker">02 / The real thing</p><h2>Fire up the client.</h2><p>Pick a nick, connect to TwistedNET, then try <code>/join #dev</code>. Install it from your browser if you like. The web client is foreground-only: close it and the IRC session ends.</p><div class="quicklinks"><a href="guide.html#screenshots">Real screenshots ↗</a><a href="guide.html#install">Install instructions ↗</a><a href="https://github.com/thediamondsaint/bitchx-next">GitHub ↗</a></div></div>
