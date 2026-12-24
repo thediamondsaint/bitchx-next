@@ -21,7 +21,7 @@ const win = document.querySelector("#window");
 const list = document.querySelector("#messages");
 const imageToggle=document.querySelector("#image-toggle");
 const imagePreference="bx-inline-images";
-let autoImages=getLocal(imagePreference)!=="off";
+let autoImages=getLocal(imagePreference)==="on";
 const rowViews=new Map();
 const output = document.querySelector("#output");
 const state = document.querySelector("#state");

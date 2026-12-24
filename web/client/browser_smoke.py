@@ -108,20 +108,19 @@ with sync_playwright() as pw:
         }""")
         assert metrics["lines"]>=2 and metrics["fits"] and metrics["viewport"],metrics
     off=page.get_by_role("button",name="Auto-render images")
-    expect(off).to_have_attribute("aria-pressed","true")
+    expect(off).to_have_attribute("aria-pressed","false")
     assert page.evaluate('localStorage.getItem("bx-inline-images")') is None
     send(peer,":Friend!u@host PRIVMSG #twisted :https://img.example.invalid/default.png")
     default_image=page.locator('#messages img[src$="/default.png"]')
-    expect(default_image).to_be_visible()
-    default_image.evaluate("e=>e.decode()")
-    assert external==[("https://img.example.invalid/default.png",None)]
+    expect(page.locator("#messages li").filter(has_text="default.png").get_by_role("button",name="[view image]",exact=True)).to_be_visible()
+    expect(default_image).to_have_count(0)
+    assert not external
     send(peer,":Friend!u@host PRIVMSG BXTester :https://img.example.invalid/private.png")
     page.locator('[data-room="status"]').click()
     expect(page.get_by_role("button",name="[view image]",exact=True)).to_be_visible()
     assert page.locator('#messages img[src$="/private.png"]').count()==0
     assert all(not u.endswith("/private.png") for u,_ in external)
     page.locator('[data-room="#twisted"]').click()
-    off.click()
     expect(off).to_have_attribute("aria-pressed","false")
     expect(default_image).to_have_count(0)
     external.clear()
