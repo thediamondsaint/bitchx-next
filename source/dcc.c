@@ -486,22 +486,16 @@ struct stat buf;
 	send(s, (const char *)&n->transfer_orders, sizeof(struct transfer_struct), 0);
 } 
 
-#ifdef HAVE_SSL
-int SSL_dcc_create(SocketList *s, int sock, int doconnect)
+/* DCC SSL used anonymous TLS; never downgrade its requests to plaintext. */
+static void dcc_ssl_unavailable(void)
 {
-	set_blocking(sock);
-	if(doconnect)
-		s->ctx = SSL_CTX_new (SSLv23_client_method());
-	else
-		s->ctx = SSL_CTX_new (SSLv23_server_method());
-	SSL_CTX_set_cipher_list(s->ctx, "ADH:@STRENGTH");
-	s->ssl_fd = SSL_new (s->ctx);
-	SSL_set_fd (s->ssl_fd, sock);
-	if(doconnect)
-		return SSL_connect (s->ssl_fd);
-	return SSL_accept(s->ssl_fd);
+	say("DCC SSL is disabled: legacy DCC TLS cannot authenticate peers.");
 }
-#endif
+
+static int dcc_ssl_option(const char *args)
+{
+	return args && !my_strnicmp(args, "-SSL", 4) && (!args[4] || isspace((unsigned char)args[4]));
+}
 
 DCC_int *BX_dcc_create(char *nick, char *filename, char *passwd, unsigned long filesize, int port, int type, unsigned long flags, void (*func)(int))
 {
@@ -512,7 +506,11 @@ int	s;
 DCC_int *new 	= NULL;
 DCC_List		*new_i;
 
-
+	if (flags & DCC_SSL)
+	{
+		dcc_ssl_unavailable();
+		return NULL;
+	}
 	if (from_server == -1)
 		from_server = get_window_server(0);
 	if (from_server == -1)
@@ -547,15 +545,8 @@ DCC_List		*new_i;
 		flags |= DCC_CNCT_PEND;
 #endif
 		new->remport = ntohs(new->remport);
-		if ((new_s = connect_by_number(inet_ntoa(new->remote), &new->remport, SERVICE_CLIENT, PROTOCOL_TCP, 0)) < 0
-#ifdef HAVE_SSL
-			||  (flags & DCC_SSL ? SSL_dcc_create(s, new_s, 1) : 0) < 0
-#endif
-		   )
+		if ((new_s = connect_by_number(inet_ntoa(new->remote), &new->remport, SERVICE_CLIENT, PROTOCOL_TCP, 0)) < 0)
 		{
-#ifdef HAVE_SSL
-			SSL_show_errors();
-#endif
 			erase_dcc_info(s->is_read, 1, "%s", convert_output_format("$G %RDCC%n Unable to create connection: $0-", "%s", errno ? strerror(errno) : "Unknown Host"));
 			close_socketread(s->is_read);
 			from_server = ofs;
@@ -596,11 +587,7 @@ DCC_List		*new_i;
 			(*dcc_types[type]->open_func)(new_s, type, new->remote.s_addr, ntohs(remaddr.sin_port));
 		if (type == DCC_REFILEREAD)
 			refileread_send_start(new_s, new);
-		if (get_int_var(DCC_FAST_VAR)
-#ifdef HAVE_SSL
-			&& !(flags & DCC_SSL)
-#endif
-		   )
+		if (get_int_var(DCC_FAST_VAR))
 		{
 			set_non_blocking(new_s);
 			new->dcc_fast = 1;
@@ -736,7 +723,7 @@ int	new_s = -1;
 char	*nick = NULL;	
 unsigned long flags;
 DCC_int *n = NULL;
-SocketList *sa, *new_sa;
+SocketList *sa;
 void	(*func)(int) = process_dcc_chat;
 
 	sa = get_socket(s);
@@ -762,15 +749,6 @@ void	(*func)(int) = process_dcc_chat;
 	set_socketflags(new_s, flags);
 	set_socketinfo(new_s, n);
 
-	new_sa = get_socket(new_s);
-#ifdef HAVE_SSL
-	if((flags & DCC_SSL) && SSL_dcc_create(new_sa, new_s, 0) < 0)
-	{
-		say("SSL_accept failed.");
-		SSL_show_errors();
-		return;
-	}
-#endif
 
 	if (do_hook(DCC_CONNECT_LIST, "%s %s %s %d", nick, dcc_types[type]->name,
 		inet_ntoa(remaddr.sin_addr), ntohs(remaddr.sin_port)))
@@ -1535,13 +1513,11 @@ void dcc_chat(char *command, char *args)
 		bot++;
 #endif
 
-#ifdef HAVE_SSL
-	if(my_strnicmp(args, "-SSL", 4) == 0)
+	if (dcc_ssl_option(args))
 	{
-		new_next_arg(args, &args);
-		flags = DCC_SSL;
+		dcc_ssl_unavailable();
+		return;
 	}
-#endif
 
 	user = get_dcc_args(&args, &passwd, &port, &blocksize);
 	if (!user)
@@ -2937,13 +2913,11 @@ BUILT_IN_COMMAND(chat)
 	if (!my_strnicmp(command, "NOC", 3))
 		no_chat = 1;
 
-#if HAVE_SSL
-	if(my_strnicmp(args, "-SSL", 4) == 0)
+	if (dcc_ssl_option(args))
 	{
-		new_next_arg(args, &args);
-		flags = DCC_SSL;
+		dcc_ssl_unavailable();
+		return;
 	}
-#endif
 
 	if (args && *args)
 	{
@@ -2951,11 +2925,6 @@ BUILT_IN_COMMAND(chat)
 		if (no_chat)
 			malloc_sprintf(&tmp, "CLOSE CHAT %s", args);
 		else
-#ifdef HAVE_SSL
-			if(flags & DCC_SSL)
-				malloc_sprintf(&tmp, "CHAT -ssl %s", args);
-			else
-#endif
 			malloc_sprintf(&tmp, "CHAT %s", args);
 		process_dcc(tmp);
 		new_free(&tmp);

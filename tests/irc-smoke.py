@@ -35,8 +35,16 @@ def run(client, acro):
                     conn.settimeout(10)
                     registration = {stream.readline().split()[0] for _ in range(2)}
                     assert registration == {b"USER", b"NICK"}, registration
-                    conn.sendall(b":irc.fixture 001 fixture :Welcome\r\nPING :loopback-smoke\r\n")
+                    conn.sendall(b":irc.fixture 001 fixture :Welcome" + bytes((13, 10)) + b"PING :loopback-smoke" + bytes((13, 10)))
                     expect(stream, b"PONG loopback-smoke", time.monotonic() + 10)
+                    proc.stdin.write(b"/chat -ssl fixture-peer\n/dcc chat -ssl fixture-peer\n/quote PING :dcc-ssl-blocked\n")
+                    proc.stdin.flush()
+                    while True:
+                        line = stream.readline()
+                        assert line, 'Client disconnected while refusing legacy DCC SSL'
+                        assert b'\x01DCC ' not in line, 'DCC SSL must not fall back to an ordinary DCC offer'
+                        if b'PING :dcc-ssl-blocked' in line:
+                            break
                     if acro:
                         proc.stdin.write(f"/loaddll {acro}\n/quote PING :loaded\n".encode())
                         proc.stdin.flush()

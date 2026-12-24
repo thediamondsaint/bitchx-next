@@ -7,6 +7,7 @@ make -j2 BitchX
 make check
 python3 tests/irc-smoke.py source/BitchX.exe
 python3 tests/tls-smoke.py source/BitchX.exe
+python3 tests/sasl-smoke.py source/BitchX.exe
 
 dest=dist/windows-x64
 mkdir -p "$dest/bin" "$dest/lib/bx" "$dest/share/terminfo"

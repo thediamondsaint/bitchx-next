@@ -167,6 +167,7 @@ void	BX_close_server (int cs_index, char *message)
 	if (server_list[cs_index].read > -1)
 		new_close(server_list[cs_index].read);
 	server_list[cs_index].write = server_list[cs_index].read = -1;
+	server_list[cs_index].sasl_state = 0;
 #ifdef HAVE_SSL
 	SSL_free(server_list[cs_index].ssl_fd);
 	SSL_CTX_free(server_list[cs_index].ctx);
@@ -866,6 +867,8 @@ void 	remove_from_server_list (int i)
 	new_free(&server_list[i].recv_nick);
 	new_free(&server_list[i].sent_nick);
 	new_free(&server_list[i].sent_body);
+	new_free(&server_list[i].sasl_nick);
+	new_free(&server_list[i].sasl_pass);
 #ifdef HAVE_SSL
 	SSL_CTX_free(server_list[i].ctx);
 #endif
@@ -1347,6 +1350,18 @@ noidentwd:
  * or from the main loop once a nonblocking connect has been
  * verified.
  */
+static int server_sasl_verified_tls(int server)
+{
+#ifdef HAVE_SSL
+	if (server >= 0 && server < number_of_servers && get_server_ssl(server) &&
+	    server_list[server].write >= 0 && server_list[server].ssl_fd &&
+	    SSL_is_init_finished(server_list[server].ssl_fd) &&
+	    SSL_get_verify_result(server_list[server].ssl_fd) == X509_V_OK)
+		return 1;
+#endif
+	return 0;
+}
+
 int finalize_server_connect(int refnum, int c_server, int my_from_server)
 {
 	if (serv_open_func)
@@ -1402,6 +1417,14 @@ int finalize_server_connect(int refnum, int c_server, int my_from_server)
 	}
 #endif
 
+	if ((server_list[my_from_server].sasl_nick || server_list[my_from_server].sasl_pass) &&
+	    (!server_list[my_from_server].sasl_nick || !server_list[my_from_server].sasl_pass ||
+	     !server_sasl_verified_tls(my_from_server)))
+	{
+		say("SASL requires both credentials and a verified TLS connection.");
+		close_server(my_from_server, empty_string);
+		return -1;
+	}
 	if (!server_list[my_from_server].d_nickname)
 		malloc_strcpy(&(server_list[my_from_server].d_nickname), nickname);
 
@@ -1482,7 +1505,8 @@ int 	BX_connect_to_server_by_refnum (int refnum, int c_server)
 		if(c_server > -1)
 			server_list[c_server].server_change_pending = 2;
 #else
-		finalize_server_connect(refnum, c_server, from_server);
+		if (finalize_server_connect(refnum, c_server, from_server) < 0)
+			return -1;
 #endif
 	}
 	else
@@ -2347,14 +2371,136 @@ int	BX_check_server_redirect (char *who)
 	return 0;
 }
 
+enum { SASL_IDLE, SASL_REQUESTED, SASL_CHALLENGE, SASL_RESULT };
+
+static int server_sasl_state(int server)
+{
+	if (server_sasl_verified_tls(server) && !is_server_connected(server))
+		return server_list[server].sasl_state;
+	return SASL_IDLE;
+}
+
+static void server_sasl_failed(int server)
+{
+	say("IRC account sign-in failed; closing the connection.");
+	close_server(server, empty_string);
+}
+
+void server_sasl_cap(int server, const char *response, const char *caps)
+{
+	if (server_sasl_state(server) != SASL_REQUESTED || !response || !caps)
+		return;
+	if (!strcmp(response, "NAK"))
+	{
+		server_sasl_failed(server);
+		return;
+	}
+	if (strcmp(response, "ACK"))
+		return;
+	while (*caps)
+	{
+		size_t len;
+		caps += strspn(caps, " ");
+		len = strcspn(caps, " ");
+		if (len == 4 && !strncmp(caps, "sasl", len))
+		{
+			server_list[server].sasl_state = SASL_CHALLENGE;
+			my_send_to_server(server, "AUTHENTICATE PLAIN");
+			return;
+		}
+		caps += len;
+	}
+}
+
+void server_sasl_authenticate(int server, const char *challenge)
+{
+#ifdef HAVE_SSL
+	enum { PLAIN_LIMIT = 512, FRAME_LIMIT = 400 };
+	unsigned char plain[PLAIN_LIMIT], encoded[4 * ((PLAIN_LIMIT + 2) / 3) + 1];
+	char wire[sizeof encoded + 3 * sizeof "AUTHENTICATE \r\n" + sizeof "AUTHENTICATE +\r\n"];
+	Server *srv;
+	size_t user_len, pass_len, offset, used = 0;
+	int length, sent;
+
+	if (server_sasl_state(server) != SASL_CHALLENGE || !challenge)
+		return;
+	srv = &server_list[server];
+	if (strcmp(challenge, "+") || !srv->sasl_nick || !srv->sasl_pass)
+	{
+		server_sasl_failed(server);
+		return;
+	}
+	user_len = strlen(srv->sasl_nick);
+	pass_len = strlen(srv->sasl_pass);
+	if (!user_len || !pass_len || user_len > sizeof plain - 2 ||
+	    pass_len > sizeof plain - 2 - user_len)
+	{
+		server_sasl_failed(server);
+		return;
+	}
+	/* SASL PLAIN: empty authorization identity, then account and password. */
+	plain[0] = 0;
+	memcpy(plain + 1, srv->sasl_nick, user_len);
+	plain[user_len + 1] = 0;
+	memcpy(plain + user_len + 2, srv->sasl_pass, pass_len);
+	length = EVP_EncodeBlock(encoded, plain, (int)(user_len + pass_len + 2));
+	OPENSSL_cleanse(plain, sizeof plain);
+	if (length <= 0)
+	{
+		OPENSSL_cleanse(encoded, sizeof encoded);
+		server_sasl_failed(server);
+		return;
+	}
+	for (offset = 0; offset < (size_t)length; offset += FRAME_LIMIT)
+	{
+		size_t chunk = (size_t)length - offset;
+		if (chunk > FRAME_LIMIT)
+			chunk = FRAME_LIMIT;
+		used += snprintf(wire + used, sizeof wire - used, "AUTHENTICATE %.*s\r\n",
+		                 (int)chunk, (const char *)encoded + offset);
+	}
+	if (length % FRAME_LIMIT == 0)
+		used += snprintf(wire + used, sizeof wire - used, "AUTHENTICATE +\r\n");
+	OPENSSL_cleanse(encoded, sizeof encoded);
+	srv->sasl_state = SASL_RESULT;
+	/* Send credentials directly over this verified TLS stream, not via script hooks or debug logs. */
+	sent = SSL_write(srv->ssl_fd, wire, (int)used);
+	OPENSSL_cleanse(wire, sizeof wire);
+	if (sent != (int)used)
+		server_sasl_failed(server);
+#endif
+}
+
+void server_sasl_result(int server, int numeric)
+{
+	int state = server_sasl_state(server);
+	if (numeric < 903 || numeric > 907 ||
+	    (state != SASL_CHALLENGE && state != SASL_RESULT))
+		return;
+	if (numeric == 903 && state != SASL_RESULT)
+		return;
+	if (numeric != 903 && numeric != 907)
+	{
+		server_sasl_failed(server);
+		return;
+	}
+	server_list[server].sasl_state = SASL_IDLE;
+	my_send_to_server(server, "CAP END");
+}
+
 void	register_server (int ssn_index, char *nick)
 {
 	int old_from_server = from_server;
 	if (server_list[ssn_index].password)
 		my_send_to_server(ssn_index, "PASS %s", server_list[ssn_index].password);
 
-	if (server_list[ssn_index].sasl_nick && server_list[ssn_index].sasl_pass)
+	server_list[ssn_index].sasl_state = SASL_IDLE;
+	if (server_list[ssn_index].sasl_nick && server_list[ssn_index].sasl_pass &&
+	    server_sasl_verified_tls(ssn_index))
+	{
+		server_list[ssn_index].sasl_state = SASL_REQUESTED;
 		my_send_to_server(ssn_index, "CAP REQ :sasl");
+	}
 		
 	my_send_to_server(ssn_index, "USER %s %s %s :%s", username, 
 			(send_umode && *send_umode) ? send_umode : 
